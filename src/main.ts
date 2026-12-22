@@ -570,6 +570,12 @@ function finish(): void {
   ended = true;
   running = false;
   record(STAGES.length);
+  const { run } = save, final = $('final');
+  final.hidden = !run; // games begun at a later stage, for testing, are not timed
+  if (run) {
+    write(final.querySelector('b')!, asTime(Math.round(run.seconds))); // as on the leaderboard
+    write(final.querySelector('small')!, `${run.deaths === 1 ? '1 death' : `${run.deaths || 'No'} deaths`}${save.hardcore ? ', hardcore' : ''}`);
+  }
   writeSlot(undefined);
   $('end').hidden = false;
   if (document.pointerLockElement) document.exitPointerLock(); else setPlaying(false);
