@@ -24,7 +24,7 @@ function parsePlayer(text: string): Player | undefined {
     const whole = (n: unknown, max: number) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max;
     if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id) || typeof name !== 'string' || !whole(stage, ESCAPED) || !whole(seconds, 1e7) || !whole(deaths, 1e5)) return;
     if (at !== undefined && !(Array.isArray(at) && at.length === stage && at.every((t, i) => whole(t, seconds) && t >= (at[i - 1] ?? 0)))) return;
-    if (![undefined, 'PC', 'mobile'].includes(device) || ![undefined, true, false].includes(hardcore)) return;
+    if (![undefined, 'PC', 'mobile', 'AI'].includes(device) || ![undefined, true, false].includes(hardcore)) return;
     const clean = cleanName(name);
     return /[\p{L}\p{N}]/u.test(clean) ? { id, name: clean, stage, seconds, deaths, at, device, hardcore } : undefined;
   } catch { return; }
@@ -74,7 +74,7 @@ export function scores(file: string): (req: IncomingMessage, res: ServerResponse
   };
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary' };
 
 /** The game itself. Only the page, its assets and its models can be had. */
 export function files(root: string): (req: IncomingMessage, res: ServerResponse) => void {

@@ -9,7 +9,8 @@ import { Gore } from './gore.ts';
 import { Hotbar } from './hotbar.ts';
 import { endFrame, keys, listen, mouse, pressed, release } from './input.ts';
 import { roomAt } from './layout.ts';
-import { asTime, leaderboard, myName, nameLost, reached, rename, type Row } from './leaderboard.ts';
+import { ACTIONS, MOUSE, bound, keyName, keyed, parseKeys, rebind, usual } from './controls.ts';
+import { AI, asTime, leaderboard, myName, nameLost, reached, rename, type Row } from './leaderboard.ts';
 import { Player } from './player.ts';
 import { loadModels } from './rig.ts';
 import { Pace, damageFor, receive, type Attack } from './rules.ts';
@@ -63,6 +64,8 @@ const fightLog = import.meta.env.DEV ? new FightLog() : undefined;
 let playing = false;
 let save: Save = newSave();
 let running = false; // a game is under way behind the menu
+let practice = false; // a game of which nothing is kept, for training
+let drawn = true;
 let reading = false;
 let ended = false;
 let pulse = 0; // the torches dip while the thing below answers (ST-3)
@@ -83,7 +86,7 @@ let markTime = 0;
 const MARK = 0.22; // seconds the hit marker stays up
 let victim: Enemy | undefined;
 
-const worded = (text: string) => (touching() ? reworded(text) : text);
+const worded = (text: string) => (touching() ? reworded(text) : keyed(text));
 function say(text: string, seconds = 2.5): void {
   $('message').textContent = worded(text);
   messageTime = seconds;
@@ -355,9 +358,10 @@ function summon(kind: Kind, x: number, z: number, turn: number): Enemy {
   return e;
 }
 
-const SLOT = 'beneath-the-nave';
+const SLOT = `beneath-the-nave${AI ? '-ai' : ''}`;
 function readSlot(): Save | undefined { try { return parseSave(localStorage.getItem(SLOT)); } catch { return undefined; } }
 function writeSlot(s: Save | undefined): void {
+  if (practice) return;
   try { if (s) localStorage.setItem(SLOT, JSON.stringify(s)); else localStorage.removeItem(SLOT); } catch { /* storage is blocked: the game still runs, it just forgets */ }
 }
 
@@ -373,10 +377,10 @@ function keep(stage: number): void {
 const keepRun = () => { if (running && save.run && save.stage) writeSlot(save); };
 /** This stage has been reached, and the one before it ends now: for the leaderboard. */
 function record(stage: number): void {
-  if (!save.run) return;
+  if (!save.run || practice) return;
   const { at, seconds } = save.run;
   while (at && at.length < stage) at.push(Math.round(seconds));
-  reached({ stage, ...save.run, device: touching() ? 'mobile' : 'PC', hardcore: save.hardcore });
+  reached({ stage, ...save.run, device: AI ? 'AI' : touching() ? 'mobile' : 'PC', hardcore: save.hardcore });
 }
 /** Arriving at a stage saves the game (LV-1). */
 function enter(stage: number): void {
@@ -390,6 +394,7 @@ function load(s: Save): void {
   fightLog?.end('left');
   save = s;
   running = true;
+  clock = 0;
   watcher?.dispose();
   watcher = undefined;
   ended = reading = false;
@@ -411,7 +416,7 @@ function load(s: Save): void {
   victim = undefined;
   warned = '';
   beacon = won() ? 'unsent' : '';
-  hurt = freeze = markTime = pulse = draining = dead = 0;
+  hurt = freeze = markTime = pulse = draining = dead = messageTime = 0;
   populate(s.stage);
   if (s.stage === 0) say('WASD: walk. E: use what you are looking at', 6);
 }
@@ -677,7 +682,7 @@ function step(real: number): void {
   if (draining > 0) { draining -= dt; gore.drain(Math.exp(-dt * 0.35)); }
   pulse = Math.max(0, pulse - dt * 0.55);
   const dim = 1 - Math.sin(pulse * Math.PI) * 0.65;
-  light(dt, clock, player.position, dim);
+  if (drawn) light(dt, clock, player.position, dim);
   const seen = alive && !player.executing ? reachable() : undefined;
   if (using && seen) use(seen);
   if (glowStale) relight();
@@ -713,7 +718,7 @@ function step(real: number): void {
     ammo.classList.toggle('empty', gun.loaded === 0);
   }
   if ((messageTime -= real) <= 0) write($('message'), '');
-  const id = due();
+  const id = AI ? undefined : due();
   if (id && !taught.has(id)) holdStill(LESSONS.find((l) => l.id === id));
   endFrame();
 }
@@ -724,7 +729,7 @@ function frame(now: number): void {
   if (now - last > 250) mouse.dx = mouse.dy = 0; // the picture stood still: nobody saw where they were turning
   last = now;
   if (playing && touching() && upright.matches) endFrame(); // asks to be turned sideways, see index.html
-  else if (playing) step(real); else if (!running && !ended) title(real);
+  else if (playing) { if (!AI) step(real); } else if (!running && !ended) title(real);
   if (++frames === 30) {
     write($('fps'), `${Math.round(30000 / frameClock)} fps`);
     if (touching() && playing && pace.feed(frameClock / 30)) resize(); // before drawing, for it empties the picture
@@ -802,6 +807,8 @@ function setPlaying(on: boolean): void {
 function play(from?: Save): void {
   pending = from;
   startAudio();
+  practice = false;
+  if (AI) { setPlaying(true); return; }
   if (touching()) {
     setPlaying(true);
     // iPhones have neither of these, and then the page simply stays as it is
@@ -813,8 +820,8 @@ function play(from?: Save): void {
   canvas.requestPointerLock({ unadjustedMovement: raw.checked })?.catch?.((e: Error) => { if (e.name === 'NotSupportedError') canvas.requestPointerLock()?.catch?.(refused); else refused(); });
 }
 
-listen(() => playing, () => player.sensitivity);
-listenTouch(() => playing, () => reading || dead > 1, () => setPlaying(false));
+listen(() => playing && !AI, () => player.sensitivity);
+listenTouch(() => playing && !AI, () => reading || dead > 1, () => setPlaying(false));
 resize();
 if ('requestFullscreen' in document.documentElement) for (const e of document.querySelectorAll('.iphone')) e.remove();
 for (const p of document.querySelectorAll('[data-worded]')) p.after(Object.assign(document.createElement(p.tagName), { className: 'thumbs', textContent: reworded(p.textContent!) }));
@@ -904,6 +911,26 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('#menu nav button')
   b.addEventListener('pointerenter', () => { if (document.activeElement !== nameBox) b.focus(); });
   if (b.dataset.panel) b.addEventListener('click', () => { openPanel(b.getAttribute('aria-expanded') === 'true' ? undefined : b.dataset.panel); if (!$('board').hidden) showBoard(); });
 }
+const wiki = $<HTMLDialogElement>('wiki');
+$('wikiOpen').addEventListener('click', async () => {
+  openPanel();
+  wiki.showModal();
+  if (wiki.querySelector('article')) return;
+  await (await import('./wiki.ts')).fill(wiki); // only for those who read it
+  const turnTo = (page: string) => {
+    for (const a of wiki.querySelectorAll('article')) a.hidden = a.dataset.page !== page;
+    for (const b of wiki.querySelectorAll<HTMLElement>('[data-to]')) b.setAttribute('aria-pressed', String(b.dataset.to === page));
+    $('wikiEnding').closest('label')!.hidden = page !== 'Enemies.md';
+    wiki.scrollTop = 0;
+  };
+  for (const b of wiki.querySelectorAll<HTMLElement>('[data-to]')) b.addEventListener('click', () => turnTo(b.dataset.to!));
+  $('wikiEnding').addEventListener('change', (e) => { wiki.classList.toggle('told', (e.target as HTMLInputElement).checked); });
+  wiki.addEventListener('click', (e) => { // links within a page, without a new address for each
+    const to = (e.target as Element).closest('a')?.getAttribute('href');
+    if (to?.startsWith('#')) { e.preventDefault(); $(to.slice(1)).scrollIntoView(); }
+  });
+  turnTo('Enemies.md');
+});
 $('menu').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { document.querySelector<HTMLElement>('[aria-expanded=true]')?.focus(); openPanel(); }
   const all = choices(), at = all.indexOf(document.activeElement as HTMLButtonElement), way = +(e.key === 'ArrowDown') - +(e.key === 'ArrowUp');
@@ -935,7 +962,7 @@ document.addEventListener('pointerlockchange', () => {
   setPlaying(document.pointerLockElement === renderer.domElement);
   // Only in full screen may a page keep Ctrl+W, crouching forward, from closing the tab. Browsers without this ask first (input.ts).
   const { keyboard } = navigator as Navigator & { keyboard?: { lock(keys: string[]): Promise<void> } };
-  if (playing && keyboard && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => keyboard.lock(['ControlLeft', 'KeyW', 'Digit1', 'Digit2', 'Digit3', 'Digit4'])).catch(() => {});
+  if (playing && keyboard && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => keyboard.lock([...bound.values()].filter((key) => !MOUSE.includes(key)))).catch(() => {});
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) if (touching()) setPlaying(false); else document.exitPointerLock(); });
 document.addEventListener('fullscreenchange', () => { if (touching() && playing && !document.fullscreenElement) setPlaying(false); });
@@ -958,6 +985,53 @@ $('defaults').addEventListener('click', () => { // as they stand in index.html; 
     box.dispatchEvent(new Event(box.type === 'range' ? 'input' : 'change'));
   }
 });
+
+// ---- the player's own keys
+
+const binders = [...document.querySelectorAll<HTMLButtonElement>('[data-bind]')], fixed = [...document.querySelectorAll<HTMLElement>('[data-worded]')].map((o) => [o, o.textContent!] as const);
+let waiting: HTMLButtonElement | undefined; // for the key that is to be pressed now
+function showKeys(): void {
+  for (const b of binders) {
+    const action = b.dataset.bind!, key = keyName(bound.get(action)!);
+    b.textContent = b === waiting ? 'Press a key' : key;
+    b.setAttribute('aria-label', `${ACTIONS[action]}: ${b === waiting ? 'press a key' : key}`);
+    b.classList.toggle('waiting', b === waiting);
+  }
+  for (const [o, text] of fixed) o.textContent = keyed(text);
+  hotbar.name();
+}
+function setKeys(all: Map<string, string>): void {
+  for (const [action, key] of all) bound.set(action, key);
+  try { localStorage.setItem(`${SLOT}-keys`, JSON.stringify(Object.fromEntries([...bound].filter(([action, key]) => key !== action)))); } catch { /* as for the save */ }
+  waiting = undefined;
+  showKeys();
+}
+function moveTo(key: string): void {
+  const action = waiting!.dataset.bind!, old = bound.get(action)!, moved = rebind(action, key);
+  setKeys(bound);
+  $('keysText').textContent = moved ? `${ACTIONS[moved]} had ${keyName(key)}, and is now on ${keyName(old)}` : `${ACTIONS[action]} is now on ${keyName(key)}`;
+}
+for (const b of binders) b.addEventListener('click', () => { waiting = b; showKeys(); $('keysText').textContent = 'Press a key, or click it with a mouse button. Esc cancels'; });
+addEventListener('keydown', (e) => {
+  if (!waiting || e.repeat || !e.code || e.code.startsWith('Meta')) return; // Meta belongs to the system
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.code !== 'Escape') return moveTo(e.code);
+  waiting = undefined;
+  showKeys();
+  $('keysText').textContent = 'Click a key to change it';
+}, true);
+let swallow = false; // the click that follows, or it would ask again
+addEventListener('mousedown', (e) => {
+  swallow = false;
+  if (!waiting) return;
+  if (e.target === waiting && MOUSE[e.button]) { e.preventDefault(); swallow = true; moveTo(MOUSE[e.button]); } else { waiting = undefined; showKeys(); $('keysText').textContent = 'Click a key to change it'; }
+}, true);
+addEventListener('mouseup', (e) => { if (swallow) e.preventDefault(); }, true); // the side buttons would leave the page
+addEventListener('click', (e) => { if (swallow && e.detail) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+$('usualKeys').addEventListener('click', () => { setKeys(usual()); $('keysText').textContent = 'Every key is back where it was'; });
+try { setKeys(parseKeys(localStorage.getItem(`${SLOT}-keys`))); } catch { showKeys(); }
+
 const picker = $<HTMLSelectElement>('stage');
 picker.append(...STAGES.map(({ name }, i) => new Option(name, String(i))));
 $('go').addEventListener('click', () => choose(() => { taught.clear(); play(newSave(+picker.value, hard)); }));
@@ -973,5 +1047,15 @@ for (const id of ['resume', 'new', 'go']) $<HTMLButtonElement>(id).disabled = fa
 showMenu();
 renderer.setAnimationLoop(frame);
 
-// lets automated checks drive the game without capturing the mouse
-if (import.meta.env.DEV) Object.assign(window, { game: { player, gore, scene, camera, renderer, step, setPlaying, arena, THREE, load: (i: number, hard?: boolean) => load(newSave(i, hard)), use, reachable, things, has, open: (id: string) => opened.has(id), get save() { return save; }, hearts, get reading() { return reading; }, get lesson() { return lesson; }, taught, get ended() { return ended; }, get enemies() { return enemies; } } });
+const inside = {
+  player, gore, scene, camera, renderer, step, setPlaying, arena, THREE, use, reachable, things, has, hearts, taught, goal, play, rename,
+  load: (i: number, hard?: boolean) => load(newSave(i, hard)), open: (id: string) => opened.has(id), slot: readSlot,
+  /** A game of which nothing is kept. */
+  practise(stage: number, hard: boolean) { practice = true; pending = undefined; $('end').hidden = true; load(newSave(stage, hard)); setPlaying(true); },
+  begin: (hard: boolean) => play(newSave(0, hard)),
+  get save() { return save; }, get reading() { return reading; }, get lesson() { return lesson; }, get ended() { return ended; }, get enemies() { return enemies; }, get playing() { return playing; },
+  set drawn(on: boolean) { drawn = on; renderer.setAnimationLoop(on ? frame : null); },
+};
+export type Inside = typeof inside;
+if (import.meta.env.DEV) Object.assign(window, { game: inside }); // lets automated checks drive the game without capturing the mouse
+if (AI) (await import('./ai.ts')).connect(inside);

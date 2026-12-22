@@ -290,7 +290,7 @@ export class Hearts {
 
   get beating(): number { return this.hearts.filter((h) => h.health > 0).length; }
   /** The middle of each that still beats, and which way it faces. */
-  get places(): { at: THREE.Vector3; out: THREE.Vector3 }[] { return this.hearts.filter((h) => h.health > 0).map(({ root }) => ({ at: root.position, out: new THREE.Vector3(0, 0, 1).applyQuaternion(root.quaternion) })); }
+  get places(): { n: number; at: THREE.Vector3; out: THREE.Vector3 }[] { return this.hearts.map((h, i) => ({ ...h, n: i + 1 })).filter((h) => h.health > 0).map(({ n, root }) => ({ n, at: root.position, out: new THREE.Vector3(0, 0, 1).applyQuaternion(root.quaternion) })); }
 
   reset(grow: boolean): void {
     this.threads.visible = false; // or those of a lost fight would hang in the next

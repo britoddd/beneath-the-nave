@@ -1,3 +1,4 @@
+import { MOUSE, actionOf } from './controls.ts';
 import { flung } from './rules.ts';
 
 export const keys = new Set<string>();
@@ -28,13 +29,15 @@ export function endFrame(): void {
 }
 
 export function listen(active: () => boolean, sensitivity: () => number): void {
-  let moved = 0;
+  let moved = 0, ctrl = false;
   addEventListener('keydown', (e) => {
     if (!active()) return;
-    if (e.ctrlKey || ['Space', 'Tab'].includes(e.code)) e.preventDefault(); // Ctrl is held to crouch: no saving, finding or reloading the page meanwhile
-    if (!e.repeat) press(e.code);
+    const action = actionOf(e.code);
+    ctrl = e.ctrlKey;
+    if (ctrl || action) e.preventDefault(); // Ctrl is held to crouch: no saving, finding or reloading the page meanwhile
+    if (action && !e.repeat) press(action);
   });
-  addEventListener('keyup', (e) => lift(e.code));
+  addEventListener('keyup', (e) => { const action = actionOf(e.code); ctrl = e.ctrlKey; if (action) lift(action); });
   const byMouse = () => active() && !document.body.classList.contains('touch'); // browsers follow a tap with a false click
   addEventListener('mousemove', (e) => {
     const since = e.timeStamp - moved;
@@ -43,16 +46,18 @@ export function listen(active: () => boolean, sensitivity: () => number): void {
   });
   addEventListener('mousedown', (e) => {
     if (!byMouse()) return;
-    if (e.button === 0) press('left');
-    if (e.button === 2) press('right');
+    const action = actionOf(MOUSE[e.button]);
+    if (e.button) e.preventDefault(); // the side buttons would leave the page
+    if (action) press(action);
   });
   addEventListener('mouseup', (e) => {
     if (!byMouse()) return;
-    if (e.button === 0) lift('left');
-    if (e.button === 2) lift('right');
+    const action = actionOf(MOUSE[e.button]);
+    if (e.button) e.preventDefault();
+    if (action) lift(action);
   });
   addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('wheel', (e) => { if (active()) { e.preventDefault(); mouse.wheel += Math.sign(e.deltaY); } }, { passive: false }); // or Ctrl would zoom the page
-  addEventListener('beforeunload', (e) => { if (keys.has('ControlLeft')) e.preventDefault(); }); // Ctrl+W: ask before closing
+  addEventListener('beforeunload', (e) => { if (active() && ctrl) e.preventDefault(); }); // Ctrl+W: ask before closing
   addEventListener('blur', release);
 }

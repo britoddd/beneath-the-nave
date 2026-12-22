@@ -196,6 +196,9 @@ export class Player {
     this.run = 'off';
     this.rise = 0;
     this.grounded = true;
+    this.riposte = this.timer = this.stride = this.bob = this.kick = this.heartbeat = this.flashTime = 0;
+    this.pace = 1;
+    this.blow = MOVES.axe[0];
     this.swing = 'idle';
     this.guardQueued = false;
     this.weapon = this.owned.at(-1)!;

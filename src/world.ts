@@ -30,6 +30,8 @@ export function setDoor(id: string, open: boolean): void {
   refresh();
 }
 export const isShut = (id: string): boolean => shut.has(id);
+/** Everything that stands in somebody's way now. A new list whenever a door or the roof moves. */
+export const blocks = (): readonly Box[] => feet;
 
 // ponytail: circle against flat boxes. Stairs are boxes a small step apart; move to Three's Octree for slopes or round rooms.
 export function collide(p: THREE.Vector3, radius: number): void {
@@ -93,7 +95,8 @@ export function sees(from: THREE.Vector3, to: THREE.Vector3): boolean {
   line.direction.copy(to).sub(from);
   const distance = line.direction.length();
   line.direction.normalize();
-  return wallDistance(line) >= distance - 0.05;
+  const x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
+  return !solids.some((b) => b.maxX >= x0 && b.minX <= x1 && b.maxZ >= z0 && b.minZ <= z1 && line.intersectBox(volume(b), hit) && hit.distanceTo(from) < distance - 0.05);
 }
 
 /** The flames of the sanctum, from the altar to the door, then the candles. The High Priest rules them (finale.ts): how high each burns, how red, and where the fire goes that is taken from them. */

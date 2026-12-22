@@ -82,7 +82,9 @@
   .panel label small { grid-column: 1; font-size: 14px; color: #b7a67f; }
   .panel input { accent-color: #d9a441; } .panel [type=checkbox] { width: 19px; height: 19px; margin: 0; } .panel [type=range] { width: 170px; }
   .panel .rows, .panel > p { display: block; margin: 0; padding: 0; border: 0; } .panel .rows { max-height: min(52vh, 460px); overflow: auto; scrollbar-color: #5a4727 #0c0906; }
-  #defaults { margin-top: 10px; padding: 7px 18px; font-size: 16px; }
+  #defaults, #usualKeys { margin-top: 10px; padding: 7px 18px; font-size: 16px; }
+  [data-bind] { min-width: 34px; margin-right: 4px; padding: 1px 9px; font-size: 16px; color: #f4ecdc; background: #1d1710; border: 1px solid #8a6a2c; } [data-bind]:hover { background: #33271a; border-color: #d9a441; } [data-bind].waiting { color: #0b0907; background: #d9a441; }
+  #controls dl { align-items: baseline; } #controls .keys dd { margin-bottom: 1px; } .panel #keysText { margin: -8px 0 10px; font-size: 16px; color: #b7a67f; }
   #board table { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; } #board :is(th, td) { padding: 5px 14px 5px 0; text-align: left; font-weight: normal; white-space: nowrap; } #board :is(th, td):is(:first-child, :nth-child(n+4)) { text-align: right; } #board :is(th, td):last-child { padding-right: 4px; }
   #board th { position: sticky; top: 0; color: #c0a86e; background: #0c0906; } #board td:nth-child(2) { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; } #board .you { color: #fff3d6; background: #d9a44126; }
   #board small { display: block; margin-top: -2px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 1.2; color: #b7a67f; } #board small.hard { color: #e07a66; }
@@ -139,6 +141,17 @@
   @media (orientation: portrait) and (max-width: 600px) { .touch #turn { display: grid; position: fixed; inset: 0; place-content: center; padding: 32px; text-align: center; font-size: 22px; background: #050403; } }
   @media (max-height: 480px) { #mode > div { width: min(620px, 100vw - 48px); display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; align-items: center; } #mode h1 { grid-column: 1 / 3; margin: 0; } #mode button:not(.quiet) { margin: 0; height: 100%; } #mode p { margin: 0; } #mode .quiet { justify-self: end; } }
   @media (max-height: 480px) { #menu > div { padding-block: 18px; padding-inline: clamp(20px, 4vw, 80px); gap: 14px clamp(20px, 4vw, 80px); grid-template: auto 1fr auto / minmax(0, clamp(205px, 34vw, 300px)) minmax(0, 480px); } #board { font-size: 14px; padding-inline: 14px; } #board :is(th, td) { padding: 4px 9px 4px 0; } #board small { font-size: 12px; } #menu h1 svg { width: auto; height: 34vh; max-width: 100%; } #menu nav button { font-size: 21px; padding: 4px 0; } .panel { grid-area: 1 / 2 / 4 / 3; align-self: start; padding: 14px 20px 16px; font-size: 15px; line-height: 1.35; } .panel h2 { margin-bottom: 8px; font-size: 21px; } .panel dl { grid-template-columns: minmax(0, 104px) 1fr; gap: 6px 16px; } .panel dd { margin: 0; } #menuText { grid-area: 3 / 1; font-size: 14px; } #letter > div { grid-template-columns: minmax(0, 460px) 190px; } .sheet { padding: 18px 24px; } #menu.paused h1 { font-size: 32px; } .page { place-content: safe center; } }
+  #wiki { box-sizing: border-box; width: min(980px, 100vw - 32px); max-width: none; height: calc(100dvh - 48px); max-height: none; padding: 0 clamp(16px, 4vw, 44px) 32px; overflow: auto; overscroll-behavior: contain; font: 17px/1.55 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; color: #d8cfbf; background: #0c0906; border: 0; border-top: 2px solid #8a6a2c; scrollbar-color: #5a4727 #0c0906; scroll-padding-top: 76px; }
+  #wiki::backdrop { background: #050403cc; }
+  #wiki form { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 0; background: #0c0906; border-bottom: 1px solid #3a2d1a; } #wiki form button { padding: 6px 16px; font-size: 16px; } #wiki form > :last-child { margin-left: auto; } #wiki [aria-pressed=true] { color: #fff3d6; box-shadow: inset 0 -2px #d9a441; }
+  #wiki label { display: flex; align-items: center; gap: 8px; margin: 0 0 0 8px; font-size: 16px; } #wiki input { width: 18px; height: 18px; margin: 0; accent-color: #d9a441; }
+  #wiki :is(h1, h2, h3) { margin: 1.5em 0 .5em; font-weight: normal; line-height: 1.2; color: #fff3d6; } #wiki h1 { margin-top: 24px; font-size: 34px; } #wiki h2 { font-size: 27px; } #wiki h3 { font-size: 21px; }
+  #wiki :is(p, li, blockquote) { max-width: 70ch; } #wiki strong { color: #f4ecdc; } #wiki a { color: #e2b566; } #wiki ul { padding-left: 22px; } #wiki blockquote { margin: 16px 0; padding-left: 16px; border-left: 2px solid #8a6a2c; } #wiki img { display: block; max-width: 100%; height: auto; }
+  #wiki .wide { overflow-x: auto; margin: 14px 0; } #wiki table { border-collapse: collapse; font-size: 16px; font-variant-numeric: lining-nums tabular-nums; } #wiki :is(th, td) { padding: 6px 20px 6px 0; text-align: left; vertical-align: top; font-weight: normal; border-bottom: 1px solid #2b2115; } #wiki th { color: #c0a86e; white-space: nowrap; } #wiki td { min-width: 5ch; }
+  #wiki :is(code, pre) { font: 14px/1.5 Consolas, monospace; color: #f4ecdc; } #wiki pre { padding: 12px 16px; overflow-x: auto; background: #1d1710; } #wiki:not(.told) .ending { display: none; }
+  /* what a program that plays reads and types, see src/ai.ts */
+  #ai { position: fixed; left: 28px; bottom: 160px; width: min(440px, 46vw); font-size: 14px; } #ai pre { max-height: 38vh; margin: 0; padding: 10px 14px; overflow: auto; white-space: pre-wrap; font: 13px/1.45 Consolas, monospace; color: #d8cfbf; background: #0c0906cc; scrollbar-color: #5a4727 #0c0906; }
+  #ai input { width: 100%; } :is(#menu, #end):not([hidden]) ~ #ai { bottom: 76px; } :is(#menu, #end):not([hidden]) ~ #ai pre { max-height: 42px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -200,6 +213,7 @@
     <button id="new" disabled>New game</button>
     <button id="retry" hidden>Restart this part</button>
     <button data-panel="board" aria-expanded="false">Leaderboard</button>
+    <button id="wikiOpen" aria-haspopup="dialog">Wiki</button>
     <button data-panel="controls" aria-expanded="false">Controls</button>
     <button data-panel="settings" aria-expanded="false">Settings</button>
     <button id="exit" hidden></button>
@@ -212,6 +226,7 @@
   </section>
   <section id="controls" class="panel" aria-label="Controls" hidden>
     <h2>Controls</h2>
+    <p id="keysText" class="keys" role="status">Click a key to change it</p>
     <dl class="thumbs">
       <dt>Walk</dt><dd>Left thumb, anywhere on the left</dd>
       <dt>Look</dt><dd>Right thumb. It works from the buttons too</dd>
@@ -224,19 +239,20 @@
       <dt class="iphone">Full screen</dt><dd class="iphone">Share, then Add to Home Screen. Open the game from there</dd>
     </dl>
     <dl class="keys">
-      <dt>Move / look</dt><dd>WASD / mouse</dd>
-      <dt>Attack</dt><dd>Left mouse. Hold until the axe is fully drawn, then release for a heavy blow</dd>
-      <dt>Block or aim</dt><dd>Right mouse. Block just before a hit lands to parry</dd>
-      <dt>Dash, then run</dt><dd>Shift with a direction. Keep holding to run forward</dd>
-      <dt>Jump / crouch</dt><dd>Space / Ctrl (or C)</dd>
-      <dt>Shove</dt><dd>F</dd>
-      <dt>Use, take, read, finish</dt><dd>E, when prompted</dd>
-      <dt>Reload</dt><dd>R. Hold to check the weapon</dd>
-      <dt>Bandage / lantern</dt><dd>Q / L</dd>
-      <dt>Knife, axe, revolver, shotgun</dt><dd>1, 2, 3, 4 or mouse wheel</dd>
-      <dt>What to do next</dt><dd>Tab</dd>
+      <dt>Move</dt><dd><button data-bind="KeyW"></button> <button data-bind="KeyA"></button> <button data-bind="KeyS"></button> <button data-bind="KeyD"></button> Mouse to look</dd>
+      <dt>Attack</dt><dd><button data-bind="left"></button> Hold for a heavy axe blow</dd>
+      <dt>Block or aim</dt><dd><button data-bind="right"></button> Just before a hit: parry</dd>
+      <dt>Dash, then run</dt><dd><button data-bind="ShiftLeft"></button> Hold to keep running</dd>
+      <dt>Jump / crouch</dt><dd><button data-bind="Space"></button> <button data-bind="ControlLeft"></button></dd>
+      <dt>Shove</dt><dd><button data-bind="KeyF"></button></dd>
+      <dt>Use, take, finish</dt><dd><button data-bind="KeyE"></button> When prompted</dd>
+      <dt>Reload</dt><dd><button data-bind="KeyR"></button> Hold to check the weapon</dd>
+      <dt>Bandage / lantern</dt><dd><button data-bind="KeyQ"></button> <button data-bind="KeyL"></button></dd>
+      <dt>Weapons</dt><dd><button data-bind="Digit1"></button> <button data-bind="Digit2"></button> <button data-bind="Digit3"></button> <button data-bind="Digit4"></button> Or the wheel</dd>
+      <dt>What to do next</dt><dd><button data-bind="Tab"></button></dd>
       <dt>Pause</dt><dd>Esc</dd>
     </dl>
+    <button id="usualKeys" class="quiet keys">Reset controls to default</button>
   </section>
   <section id="settings" class="panel" aria-label="Settings" hidden>
     <h2>Settings</h2>
@@ -252,6 +268,10 @@
     <div><label>For testing, start at <select id="stage" title="Not counted on the leaderboard"></select></label><button id="go" class="quiet" disabled>Go</button></div>
   </section>
 </div><dl id="splits" role="tooltip" hidden></dl></div>
+<dialog id="wiki" aria-label="Wiki"><form method="dialog">
+  <button type="button" class="quiet" data-to="Enemies.md">Enemies</button><button type="button" class="quiet" data-to="AI-players.md">AI players</button>
+  <label><input id="wikiEnding" type="checkbox"> Show the final fight (spoilers)</label><button>Close</button>
+</form></dialog>
 <form id="who" class="page" hidden><div>
   <h1><label for="firstName">What is your name?</label></h1>
   <p id="lostName" hidden>Somebody else has the name you had. Your best run is kept under the new one.</p>

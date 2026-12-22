@@ -1,5 +1,6 @@
 // The list of weapons on the right of the screen. Its pictures are drawn once from the models themselves.
 import * as THREE from 'three';
+import { bound, keyName } from './controls.ts';
 import type { Player, Weapon } from './player.ts';
 import type { Models } from './rig.ts';
 
@@ -9,14 +10,13 @@ const SLOTS: { key: string; name: string; weapon?: Weapon }[] = [
 ];
 
 export class Hotbar {
-  private rows: { row: HTMLElement; count: HTMLElement }[];
+  private rows: { row: HTMLElement; label: HTMLElement; count: HTMLElement }[];
   private shown = '';
 
   constructor(renderer: THREE.WebGLRenderer, models: Models) {
     const root = document.getElementById('hotbar')!;
     this.rows = SLOTS.map(({ key, name, weapon }) => {
       const row = document.createElement('div'), label = document.createElement('b'), count = document.createElement('span');
-      label.textContent = key;
       const middle = document.createElement('i');
       if (weapon) middle.append(picture(renderer, models[weapon as 'knife']));
       middle.append(name);
@@ -24,9 +24,13 @@ export class Hotbar {
       row.dataset.key = `${weapon ? 'Digit' : 'Key'}${key}`; // for thumbs
       if (!weapon) row.className = 'small';
       root.append(row);
-      return { row, count };
+      return { row, label, count };
     });
+    this.name();
   }
+
+  /** Writes the player's own keys on it. */
+  name(): void { for (const { row, label } of this.rows) label.textContent = keyName(bound.get(row.dataset.key!)!); }
 
   /** Touches the page only when something has changed. */
   show({ weapon, owned, guns, fighter, taken, lit }: Player): void {
