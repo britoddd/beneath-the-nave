@@ -1,7 +1,7 @@
 // The player's name and best run: kept in this browser, and sent to the server the game came from (server/server.mts).
 
-/** `at` holds the seconds taken by the end of each stage. Runs from before those were kept have none. */
-export interface Run { stage: number; seconds: number; deaths: number; at?: number[] }
+/** `at` holds the seconds taken by the end of each stage. Runs from before those were kept have none, nor a device. */
+export interface Run { stage: number; seconds: number; deaths: number; at?: number[]; device?: 'PC' | 'mobile'; hardcore?: boolean }
 interface Profile extends Run { id: string; name: string }
 /** `when` is the day the server first heard of the run, in milliseconds since 1970. */
 export interface Row extends Run { rank: number; name: string; you: boolean; when?: number }
@@ -40,8 +40,8 @@ export async function rename(name: string): Promise<boolean> {
 }
 
 /** Somebody has come this far. */
-export function reached({ stage, seconds, deaths, at }: Run): void {
-  const run = { stage, seconds: Math.round(seconds), deaths, at };
+export function reached({ stage, seconds, deaths, at, device, hardcore }: Run): void {
+  const run = { stage, seconds: Math.round(seconds), deaths, at, device, hardcore };
   if (!me || !beats(run, me)) return;
   keep(run);
   leaderboard().catch(() => {}); // sent again at the next visit

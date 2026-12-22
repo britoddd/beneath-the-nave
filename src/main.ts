@@ -24,7 +24,6 @@ const write = (e: Element, text: string) => { if (e.textContent !== text) e.text
 /** Phones shake a little in the hand. */
 const buzz = (ms: number) => { if (touching()) navigator.vibrate?.(ms); };
 const bareHud = $<HTMLInputElement>('bareHud');
-const hardcore = $<HTMLInputElement>('hardcore');
 const bobbing = $<HTMLInputElement>('bobbing');
 const raw = $<HTMLInputElement>('raw');
 const showTimer = $<HTMLInputElement>('showTimer'), showFps = $<HTMLInputElement>('showFps');
@@ -131,11 +130,12 @@ function hurtHeart(index: number, damage: number, point: THREE.Vector3, along: T
   showObjective(6);
 }
 
+const harm = (damage: number) => save.hardcore ? damage * HARDCORE.harm : damage;
 const victimOf = (e: Enemy) => ({ monster: e.spec.monster, buckshot: e.spec.buckshot, headshot: e.spec.headshot, bullet: e.spec.bullet, unaware: e.mood === 'unaware' && e.kind !== 'priest' });
 
 const player = new Player(camera, {
   say,
-  noise(radius) { for (const e of enemies) if (e.position.distanceTo(player.position) < radius * (save.stage === 0 ? SENSES.firstSteps : 1)) e.hear(player.position, false, enemies); },
+  noise(radius) { for (const e of enemies) if (e.position.distanceTo(player.position) < radius * (save.hardcore ? HARDCORE.ears : 1) * (save.stage === 0 ? SENSES.firstSteps : 1)) e.hear(player.position, false, enemies); },
   melee(attack) {
     fightLog?.swing(attack);
     const spec = attack === 'knife' ? KNIFE : AXE;
@@ -222,6 +222,7 @@ const arena: Arena = {
   get enemies() { return enemies; },
   tracer,
   strike(from, damage, kind) {
+    damage = harm(damage);
     const { health } = player.fighter, { busy } = player;
     const outcome = receive(player.fighter, damage, kind, player.angleTo(from.position));
     fightLog?.struck(from, damage, kind, outcome, health - player.fighter.health, player, busy);
@@ -349,7 +350,7 @@ function populate(stage: number): void {
 function summon(kind: Kind, x: number, z: number, turn: number): Enemy {
   const e = spawn(kind, models, scene, gore, new THREE.Vector3(x, 0, z));
   e.root.rotation.y = turn;
-  if (hardcore.checked && (kind === 'priest' || kind === 'changed')) e.health *= e.thick = HARDCORE.thick;
+  if (save.hardcore) e.health *= e.thick = kind === 'priest' || kind === 'changed' ? HARDCORE.boss : HARDCORE.thick;
   enemies.push(e);
   return e;
 }
@@ -365,18 +366,22 @@ const won = () => save.stage === SANCTUM && has('ellis');
 
 function keep(stage: number): void {
   const { fighter: f, guns: { revolver: r, shotgun: s } } = player;
-  save = { stage, health: Math.max(1, Math.round(f.health)), bandages: f.bandages, revolver: [r.loaded, r.spare], shotgun: [s.loaded, s.spare], taken: [...player.taken], open: [...opened], run: save.run };
+  save = { stage, health: Math.max(1, Math.round(f.health)), bandages: f.bandages, revolver: [r.loaded, r.spare], shotgun: [s.loaded, s.spare], taken: [...player.taken], open: [...opened], run: save.run, hardcore: save.hardcore };
   writeSlot(save);
 }
 /** The time and deaths since arriving count too, even for those who leave now. The Cells are not saved, so an older game stays. */
 const keepRun = () => { if (running && save.run && save.stage) writeSlot(save); };
-/** The stages before this one end now, for the leaderboard. */
-function endStages(stage: number): void { const { at, seconds } = save.run ?? {}; while (at && at.length < stage) at.push(Math.round(seconds!)); }
+/** This stage has been reached, and the one before it ends now: for the leaderboard. */
+function record(stage: number): void {
+  if (!save.run) return;
+  const { at, seconds } = save.run;
+  while (at && at.length < stage) at.push(Math.round(seconds));
+  reached({ stage, ...save.run, device: touching() ? 'mobile' : 'PC', hardcore: save.hardcore });
+}
 /** Arriving at a stage saves the game (LV-1). */
 function enter(stage: number): void {
-  endStages(stage);
+  record(stage);
   keep(stage);
-  if (save.run) reached({ stage, ...save.run });
   populate(stage);
 }
 
@@ -564,8 +569,7 @@ function escape(): void {
 function finish(): void {
   ended = true;
   running = false;
-  endStages(STAGES.length);
-  if (save.run) reached({ stage: STAGES.length, ...save.run });
+  record(STAGES.length);
   writeSlot(undefined);
   $('end').hidden = false;
   if (document.pointerLockElement) document.exitPointerLock(); else setPlaying(false);
@@ -653,7 +657,7 @@ function step(real: number): void {
   bossFight(dt);
   if (save.stage === ESCAPE) {
     collapse.update(dt, player.position, () => {
-      if (!alive || receive(player.fighter, COLLAPSE.damage, 'bullet', 0) !== 'hit') return;
+      if (!alive || receive(player.fighter, harm(COLLAPSE.damage), 'bullet', 0) !== 'hit') return;
       sound.hurt();
       hurt = 1;
       player.shake = 1.6;
@@ -758,10 +762,10 @@ function showMenu(): void {
   $('menu').hidden = playing || ended;
   $('hud').hidden = !playing;
   $('menu').classList.toggle('paused', running);
-  $('menuText').textContent = running ? `${STAGES[save.stage].name}. ${goal()}.` : 'Contains graphic violence, gore and flashing lights.';
+  $('menuText').textContent = running ? `${STAGES[save.stage].name}${save.hardcore ? ', hardcore' : ''}. ${goal()}.` : 'Contains graphic violence, gore and flashing lights.';
   $('resume').hidden = !running && !slot;
   $('resume').replaceChildren('Continue');
-  if (!running && slot) $('resume').append(Object.assign(document.createElement('small'), { textContent: STAGES[slot.stage].name }));
+  if (!running && slot) $('resume').append(Object.assign(document.createElement('small'), { textContent: STAGES[slot.stage].name + (slot.hardcore ? ', hardcore' : '') }));
   $('retry').hidden = !running;
   openPanel();
   if (!$('menu').hidden) choices()[0].focus();
@@ -829,6 +833,14 @@ function timed(r: Row): HTMLElement {
   return b;
 }
 
+/** A player's name, and under it what their run was played on. */
+function noted(r: Row): Node {
+  const cell = document.createDocumentFragment(), note = [r.device === 'mobile' ? 'Mobile' : r.device, r.hardcore && 'Hardcore'].filter(Boolean).join(', ');
+  cell.append(r.name);
+  if (note) cell.append(Object.assign(document.createElement('small'), { textContent: note, className: r.hardcore ? 'hard' : '' }));
+  return cell;
+}
+
 /** Everybody's furthest run, the best first. */
 async function showBoard(): Promise<void> {
   const body = $('rows'), told = $('boardText');
@@ -839,7 +851,7 @@ async function showBoard(): Promise<void> {
     body.replaceChildren(...rows.map((r) => {
       const row = document.createElement('tr');
       row.className = r.you ? 'you' : '';
-      row.append(...[r.rank, r.name, STAGES[r.stage]?.name ?? 'Escaped', r.stage ? timed(r) : '', r.stage ? r.deaths : ''].map((v) => { const cell = document.createElement('td'); cell.append(v instanceof Node ? v : String(v)); return cell; }));
+      row.append(...[r.rank, noted(r), STAGES[r.stage]?.name ?? 'Escaped', r.stage ? timed(r) : '', r.stage ? r.deaths : ''].map((v) => { const cell = document.createElement('td'); cell.append(v instanceof Node ? v : String(v)); return cell; }));
       return row;
     }));
     told.textContent = nameLost() ? 'Somebody else has your name. Choose another in Settings, and your best run appears here.' : rows.length ? '' : 'Nobody has gone in yet';
@@ -893,8 +905,13 @@ $('menu').addEventListener('keydown', (e) => {
 $('letterText').textContent = LETTER;
 $('resume').addEventListener('click', () => named(() => play(running ? undefined : readSlot())));
 $('retry').addEventListener('click', () => play(save));
-$('new').addEventListener('click', () => named(() => { $('letter').hidden = false; $('begin').focus({ preventScroll: true }); }));
-$('begin').addEventListener('click', () => { taught.clear(); play(newSave()); });
+/** Normal or hardcore: asked before each new game, and kept until it ends. */
+let hard = false, onward = () => {};
+function choose(go: () => void): void { named(() => { onward = go; $('mode').hidden = false; $('normal').focus({ preventScroll: true }); }); }
+for (const id of ['normal', 'hardcore']) $(id).addEventListener('click', () => { hard = id === 'hardcore'; $('mode').hidden = true; onward(); });
+$('neither').addEventListener('click', () => { $('mode').hidden = true; });
+$('new').addEventListener('click', () => choose(() => { $('letter').hidden = false; $('begin').focus({ preventScroll: true }); }));
+$('begin').addEventListener('click', () => { taught.clear(); play(newSave(0, hard)); });
 $('back').addEventListener('click', () => { $('letter').hidden = true; });
 $('again').addEventListener('click', () => { ended = false; $('end').hidden = true; showMenu(); });
 document.addEventListener('pointerlockchange', () => {
@@ -912,7 +929,7 @@ sens.addEventListener('input', () => { player.sensitivity = +sens.value; try { l
 $<HTMLInputElement>('gore').addEventListener('change', (e) => { gore.reduced = (e.target as HTMLInputElement).checked; });
 bareHud.addEventListener('change', () => { $('bars').hidden = bareHud.checked; $('hotbar').hidden = bareHud.checked && !touching(); if (bareHud.checked) $('ammo').hidden = true; });
 const applyBoxes = () => { player.bobbing = bobbing.checked; $('timer').hidden = !showTimer.checked; $('fps').hidden = !showFps.checked; };
-for (const box of [hardcore, bobbing, raw, showTimer, showFps]) { // remembered between visits
+for (const box of [bobbing, raw, showTimer, showFps]) { // remembered between visits
   try { box.checked = (localStorage.getItem(`${SLOT}-${box.id}`) ?? (box.checked ? 'on' : 'off')) === 'on'; } catch { /* as for the save */ }
   box.addEventListener('change', () => { applyBoxes(); try { localStorage.setItem(`${SLOT}-${box.id}`, box.checked ? 'on' : 'off'); } catch { /* as for the save */ } });
 }
@@ -926,7 +943,7 @@ $('defaults').addEventListener('click', () => { // as they stand in index.html; 
 });
 const picker = $<HTMLSelectElement>('stage');
 picker.append(...STAGES.map(({ name }, i) => new Option(name, String(i))));
-$('go').addEventListener('click', () => named(() => { taught.clear(); play(newSave(+picker.value)); }));
+$('go').addEventListener('click', () => choose(() => { taught.clear(); play(newSave(+picker.value, hard)); }));
 
 player.load(save, STAGES[0].at);
 player.update(0, 0); // puts the empty hands out of the picture
@@ -940,4 +957,4 @@ showMenu();
 renderer.setAnimationLoop(frame);
 
 // lets automated checks drive the game without capturing the mouse
-if (import.meta.env.DEV) Object.assign(window, { game: { player, gore, scene, camera, renderer, step, setPlaying, arena, THREE, load: (i: number) => load(newSave(i)), use, reachable, things, has, open: (id: string) => opened.has(id), get save() { return save; }, hearts, get reading() { return reading; }, get lesson() { return lesson; }, taught, get ended() { return ended; }, get enemies() { return enemies; } } });
+if (import.meta.env.DEV) Object.assign(window, { game: { player, gore, scene, camera, renderer, step, setPlaying, arena, THREE, load: (i: number, hard?: boolean) => load(newSave(i, hard)), use, reachable, things, has, open: (id: string) => opened.has(id), get save() { return save; }, hearts, get reading() { return reading; }, get lesson() { return lesson; }, taught, get ended() { return ended; }, get enemies() { return enemies; } } });

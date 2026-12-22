@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bone, BoxGeometry, Group, Mesh, MeshBasicMaterial, Ray, Scene, Vector3 } from 'three';
-import { COLLAPSE, FLAMES, HEARTS, SENSES } from './data.ts';
+import { COLLAPSE, FLAMES, HARDCORE, HEARTS, SENSES } from './data.ts';
 import { sever } from './dismember.ts';
 import { Hearts, Hold, heartSpots, landing } from './finale.ts';
 import { DEBRIS, ROOMS, SOLIDS, SURFACE, roomAt } from './layout.ts';
@@ -29,7 +29,7 @@ test('enemy numbers match the requirements, with never more than five at once', 
 test('the knife comes before the guardroom, and running past does not rouse the guard', () => {
   const { at: [x, z], foes: [[, fx, fz]] } = STAGES[0], knife = ITEMS.find((i) => i.id === 'knife')!.at, from = (px: number, pz: number) => Math.hypot(px - x, pz - z);
   assert.ok(from(knife[0], knife[2]) < from(-22, 34) - 1);
-  for (let pz = 28; pz <= 40; pz++) assert.ok(Math.hypot(fx + 22, fz - pz) > SENSES.sprintNoise * SENSES.firstSteps + 1);
+  for (let pz = 28; pz <= 40; pz++) { const far = Math.hypot(fx + 22, fz - pz), heard = SENSES.sprintNoise * SENSES.firstSteps; assert.ok(far > heard + 1 && far > heard * HARDCORE.ears); }
 });
 
 test('everything can be reached and lies in its own part of the temple', () => {
@@ -174,9 +174,10 @@ test('on a phone no hint names a key', () => {
 
 test('a save survives a round trip, and damaged ones are refused', () => {
   for (const i of STAGES.keys()) assert.deepEqual(parseSave(JSON.stringify(newSave(i))), newSave(i));
+  assert.equal(parseSave(JSON.stringify(newSave(4, true)))?.hardcore, true);
   const good = newSave(4);
   for (const bad of [null, '', '{', 'null', '[]', '5']) assert.equal(parseSave(bad), undefined);
-  for (const change of [{ stage: 9 }, { stage: 1.5 }, { health: 0 }, { health: 'x' }, { revolver: [7, 0] }, { shotgun: 3 }, { taken: [1] }, { open: undefined }, { run: null }, { run: { seconds: 'x', deaths: 0 } }, { run: { seconds: 1, deaths: -1 } }, { run: { seconds: 9, deaths: 0, at: [1, 2, 3] } }, { run: { seconds: 9, deaths: 0, at: [1, 2, 3, 'x'] } }]) assert.equal(parseSave(JSON.stringify({ ...good, ...change })), undefined);
+  for (const change of [{ stage: 9 }, { stage: 1.5 }, { health: 0 }, { health: 'x' }, { revolver: [7, 0] }, { shotgun: 3 }, { taken: [1] }, { open: undefined }, { run: null }, { hardcore: 'yes' }, { run: { seconds: 'x', deaths: 0 } }, { run: { seconds: 1, deaths: -1 } }, { run: { seconds: 9, deaths: 0, at: [1, 2, 3] } }, { run: { seconds: 9, deaths: 0, at: [1, 2, 3, 'x'] } }]) assert.equal(parseSave(JSON.stringify({ ...good, ...change })), undefined);
 });
 
 test('every note has its text, under 80 words', () => {

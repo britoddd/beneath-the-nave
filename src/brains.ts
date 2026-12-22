@@ -20,7 +20,7 @@ abstract class Human extends Enemy {
   private glint?: THREE.Mesh;
 
   protected afraid(dt: number, { target }: Arena): boolean {
-    if (!this.spec.sturdy && !this.fled && this.state !== 'stagger' && !this.isAttacking && this.health < this.spec.health * MORALE.fleeBelow) {
+    if (!this.spec.sturdy && !this.fled && this.state !== 'stagger' && !this.isAttacking && this.health < this.spec.health * this.thick * MORALE.fleeBelow) {
       this.fled = true; // only considered once
       if (Math.random() < MORALE.flee) { this.refuge.copy(farthest(this.position, target.position)); this.enter('flee', MORALE.fleeTime); sound.pain(this.position); }
     }

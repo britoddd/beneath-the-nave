@@ -83,10 +83,13 @@
   #defaults { margin-top: 10px; padding: 7px 18px; font-size: 16px; }
   #board table { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; } #board :is(th, td) { padding: 5px 14px 5px 0; text-align: left; font-weight: normal; white-space: nowrap; } #board :is(th, td):is(:first-child, :nth-child(n+4)) { text-align: right; } #board :is(th, td):last-child { padding-right: 4px; }
   #board th { position: sticky; top: 0; color: #c0a86e; background: #0c0906; } #board td:nth-child(2) { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; } #board .you { color: #fff3d6; background: #d9a44126; }
+  #board small { display: block; margin-top: -2px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 1.2; color: #b7a67f; } #board small.hard { color: #e07a66; }
   #board td button { padding: 0; font: inherit; color: inherit; background: none; text-decoration: underline dotted #d9a441; text-underline-offset: 4px; }
   #splits { position: fixed; display: grid; grid-template-columns: auto auto; gap: 4px 22px; margin: 0; padding: 12px 16px; max-width: 250px; box-sizing: border-box; font-size: 16px; line-height: 1.35; font-variant-numeric: lining-nums tabular-nums; color: #f4ecdc; background: #1d1710; border: 1px solid #8a6a2c; pointer-events: none; }
   #splits dt { color: #c0a86e; } #splits dd { margin: 0; text-align: right; } #splits p { grid-column: 1 / 3; margin: 0; } #splits dd + p { margin-top: 5px; padding-top: 7px; border-top: 1px solid #5a4727; }
   input:is([type=text], :not([type])) { box-sizing: border-box; font: inherit; color: #f4ecdc; background: #1d1710; border: 1px solid #8a6a2c; padding: 7px 10px; } .panel #name { width: 170px; }
+  #mode > div { width: min(460px, 100vw - 48px); } #mode h1 { line-height: 1.15; margin-bottom: 18px; } #mode p { margin: 14px 0; color: #b7a67f; }
+  #mode button:not(.quiet) { display: block; width: 100%; margin-top: 10px; padding: 13px 18px; text-align: left; font-size: 23px; color: #f4ecdc; background: #1d1710; border: 1px solid #8a6a2c; } #mode button:not(.quiet):is(:hover, :focus) { background: #33271a; border-color: #d9a441; outline: none; } #mode small { display: block; margin-top: 3px; font-size: 16px; line-height: 1.35; color: #c4b697; } #mode #hardcore { border-color: #8f2a20; } #mode #hardcore:is(:hover, :focus) { background: #35130e; border-color: #d4503c; }
   #who > div { width: min(400px, 100vw - 48px); } #who h1 { line-height: 1.15; } #who p { margin: 6px 0 18px; color: #b7a67f; } #who input { width: 100%; font-size: 21px; padding: 10px 14px; }
   .panel div { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 14px; border-top: 1px solid #3a2d1a; }
   .panel div label { display: contents; } .panel select { flex: 1; min-width: 0; color: #d8cfbf; background: #1d1710; border: 1px solid #5a4727; padding: 8px; } .panel div button { padding: 7px 22px; }
@@ -132,7 +135,8 @@
   .touch :is(#message, #prompt) { left: 24%; right: 30%; font-size: 15px; line-height: 1.35; } .touch #message { bottom: 15%; }
   .touch #lesson { top: 62px; bottom: auto; padding: 10px 18px; gap: 14px; max-width: 400px; font-size: 14px; } .touch #lesson svg { display: none; } .touch #lesson b { font-size: 19px; }
   @media (orientation: portrait) and (max-width: 600px) { .touch #turn { display: grid; position: fixed; inset: 0; place-content: center; padding: 32px; text-align: center; font-size: 22px; background: #050403; } }
-  @media (max-height: 480px) { #menu > div { padding-block: 18px; gap: 14px clamp(24px, 6vw, 80px); grid-template: auto 1fr auto / minmax(0, 300px) minmax(0, 480px); } #menu h1 svg { width: auto; height: 34vh; max-width: 100%; } #menu nav button { font-size: 21px; padding: 4px 0; } .panel { grid-area: 1 / 2 / 4 / 3; align-self: start; padding: 14px 20px 16px; font-size: 15px; line-height: 1.35; } .panel h2 { margin-bottom: 8px; font-size: 21px; } .panel dl { grid-template-columns: minmax(0, 104px) 1fr; gap: 6px 16px; } .panel dd { margin: 0; } #menuText { grid-area: 3 / 1; font-size: 14px; } #letter > div { grid-template-columns: minmax(0, 460px) 190px; } .sheet { padding: 18px 24px; } #menu.paused h1 { font-size: 32px; } .page { place-content: safe center; } }
+  @media (max-height: 480px) { #mode > div { width: min(620px, 100vw - 48px); display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; align-items: center; } #mode h1 { grid-column: 1 / 3; margin: 0; } #mode button:not(.quiet) { margin: 0; height: 100%; } #mode p { margin: 0; } #mode .quiet { justify-self: end; } }
+  @media (max-height: 480px) { #menu > div { padding-block: 18px; padding-inline: clamp(20px, 4vw, 80px); gap: 14px clamp(20px, 4vw, 80px); grid-template: auto 1fr auto / minmax(0, clamp(205px, 34vw, 300px)) minmax(0, 480px); } #board { font-size: 14px; padding-inline: 14px; } #board :is(th, td) { padding: 4px 9px 4px 0; } #board small { font-size: 12px; } #menu h1 svg { width: auto; height: 34vh; max-width: 100%; } #menu nav button { font-size: 21px; padding: 4px 0; } .panel { grid-area: 1 / 2 / 4 / 3; align-self: start; padding: 14px 20px 16px; font-size: 15px; line-height: 1.35; } .panel h2 { margin-bottom: 8px; font-size: 21px; } .panel dl { grid-template-columns: minmax(0, 104px) 1fr; gap: 6px 16px; } .panel dd { margin: 0; } #menuText { grid-area: 3 / 1; font-size: 14px; } #letter > div { grid-template-columns: minmax(0, 460px) 190px; } .sheet { padding: 18px 24px; } #menu.paused h1 { font-size: 32px; } .page { place-content: safe center; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -241,7 +245,6 @@
     <label>Show the timer <input id="showTimer" type="checkbox" checked></label>
     <label>Show FPS <input id="showFps" type="checkbox"></label>
     <label>Hide the display <input id="bareHud" type="checkbox"><small>Health, stamina, weapons and ammunition</small></label>
-    <label>Hardcore <input id="hardcore" type="checkbox"><small>A far tougher High Priest</small></label>
     <button id="defaults" class="quiet">Reset settings to default</button>
     <div><label>For testing, start at <select id="stage" title="Not counted on the leaderboard"></select></label><button id="go" class="quiet" disabled>Go</button></div>
   </section>
@@ -253,6 +256,13 @@
   <input id="firstName" maxlength="20" required pattern=".*[\p{L}\p{N}].*" title="At least one letter or number" autocomplete="nickname" spellcheck="false">
   <div class="row"><button>Go in</button><button type="button" id="nameless" class="quiet">Back</button></div>
 </div></form>
+<div id="mode" class="page" hidden><div>
+  <h1>How hard should it be?</h1>
+  <button id="normal">Normal<small>For a first visit</small></button>
+  <button id="hardcore">Hardcore<small>Every hit hurts half as much again. Enemies take more to kill, the High Priest far more. They hear you from farther away.</small></button>
+  <p>This cannot be changed until the next new game.</p>
+  <button id="neither" class="quiet">Back</button>
+</div></div>
 <div id="letter" class="page" hidden><div>
   <div><div class="sheet" id="letterText"></div><div class="row"><button id="begin">Go to the temple</button><button id="back" class="quiet">Back</button></div></div>
   <svg viewBox="0 0 230 290" role="img" aria-label="An old photograph of two people side by side. Each wears the same broad gold ring on the right hand.">

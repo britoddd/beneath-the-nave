@@ -26,7 +26,7 @@ test('the leaderboard ranks, renames, keeps and never gives ids away', async () 
     const rows = await (await post(url, player(1, { stage: 3, seconds: 500, name: ' New \u202e name ' }))).json();
     assert.deepEqual(rows.map((r: { name: string; you: boolean }) => [r.name, r.you]), [['P3', false], ['P2', false], ['New name', true]]);
     assert.ok(!JSON.stringify(rows).includes(player(1).id));
-    for (const bad of [{ id: 'x' }, { name: '' }, { name: '\u200b' }, { name: 5 }, { stage: 8 }, { stage: 1.5 }, { seconds: -1 }, { deaths: null }, { stage: 2, seconds: 9, at: [9] }, { stage: 2, seconds: 9, at: [5, 4] }, { stage: 2, seconds: 9, at: [5, 10] }, { stage: 1, seconds: 9, at: 'x' }]) assert.equal((await post(url, player(4, bad))).status, 400);
+    for (const bad of [{ id: 'x' }, { name: '' }, { name: '\u200b' }, { name: 5 }, { stage: 8 }, { stage: 1.5 }, { seconds: -1 }, { deaths: null }, { stage: 2, seconds: 9, at: [9] }, { stage: 2, seconds: 9, at: [5, 4] }, { stage: 2, seconds: 9, at: [5, 10] }, { stage: 1, seconds: 9, at: 'x' }, { device: 'toaster' }, { hardcore: 'yes' }]) assert.equal((await post(url, player(4, bad))).status, 400);
     assert.equal((await post(url, player(4), 'text/plain')).status, 405);
     await assert.rejects(post(url, player(4, { name: 'x'.repeat(5000) })));
   });
@@ -42,8 +42,8 @@ test('a run keeps its section times and the day it was made', async () => {
   const post = async (url: string, body: unknown) => (await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).find((r: { you: boolean }) => r.you);
   await serve(scores(file), async (url) => {
     assert.equal((await post(url, player(1, { stage: 1, seconds: 50 }))).when, undefined);
-    const made = await post(url, player(1, { stage: 2, seconds: 90, at: [40, 90], when: 5 }));
-    assert.deepEqual(made.at, [40, 90]);
+    const made = await post(url, player(1, { stage: 2, seconds: 90, at: [40, 90], when: 5, device: 'mobile', hardcore: true }));
+    assert.deepEqual([made.at, made.device, made.hardcore], [[40, 90], 'mobile', true]);
     assert.ok(Math.abs(made.when - Date.now()) < 5000);
     await new Promise((r) => setTimeout(r, 5));
     assert.equal((await post(url, player(1, { stage: 2, seconds: 90, at: [40, 90], name: 'Other' }))).when, made.when);

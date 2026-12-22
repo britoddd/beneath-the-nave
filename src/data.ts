@@ -163,7 +163,13 @@ export const CHANGED: typeof THRALL = {
 };
 /** The High Priest rules the flames of the sanctum. Seconds: for them to catch one by one as the fight begins, before the boss first takes them and between times, for them to go out one by one, and in the dark. Then to go out for good as the changed form rises. */
 export const FLAMES = { kindle: 6.4, first: 5, every: [8, 12], take: 1.3, dark: [4, 6], rise: 1.6, scene: 0.35 }; // scene: how bright it is while the mask is off
-export const HARDCORE = { thick: 3 }; // times the High Priest's health, and the damage each limb takes
+/** Chosen for a whole game when it begins. Each multiplies what is normal. */
+export const HARDCORE = {
+  thick: 1.5, // enemies' health
+  boss: 3, // the High Priest's in both forms, and the damage each limb takes
+  harm: 1.5, // what every blow, bullet and falling stone does to the player
+  ears: 1.4, // how far off steps are heard; farther, and one shot in the ossuary would bring everybody at once
+};
 export const WOUNDS = {
   limb: 90, // damage that takes any limb of the changed priest; without a leg it only crawls
   core: 1.5, // what blades do to the body once a limb is off

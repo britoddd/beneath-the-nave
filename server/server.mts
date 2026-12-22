@@ -5,7 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 /** What a browser sends: the player's best run, with the seconds taken by the end of each stage. The id is their secret, so it is never sent out again. `when` is added here. */
-interface Player { id: string; name: string; stage: number; seconds: number; deaths: number; at?: number[]; when?: number }
+interface Player { id: string; name: string; stage: number; seconds: number; deaths: number; at?: number[]; device?: string; hardcore?: boolean; when?: number }
 
 const ESCAPED = 7; // one past the last stage
 const SHOWN = 100, MOST = 5000;
@@ -20,12 +20,13 @@ const nameKey = (name: string): string => name.normalize('NFKC').toLowerCase().r
 
 function parsePlayer(text: string): Player | undefined {
   try {
-    const { id, name, stage, seconds, deaths, at } = JSON.parse(text);
+    const { id, name, stage, seconds, deaths, at, device, hardcore } = JSON.parse(text);
     const whole = (n: unknown, max: number) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max;
     if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id) || typeof name !== 'string' || !whole(stage, ESCAPED) || !whole(seconds, 1e7) || !whole(deaths, 1e5)) return;
     if (at !== undefined && !(Array.isArray(at) && at.length === stage && at.every((t, i) => whole(t, seconds) && t >= (at[i - 1] ?? 0)))) return;
+    if (![undefined, 'PC', 'mobile'].includes(device) || ![undefined, true, false].includes(hardcore)) return;
     const clean = cleanName(name);
-    return /[\p{L}\p{N}]/u.test(clean) ? { id, name: clean, stage, seconds, deaths, at } : undefined;
+    return /[\p{L}\p{N}]/u.test(clean) ? { id, name: clean, stage, seconds, deaths, at, device, hardcore } : undefined;
   } catch { return; }
 }
 

@@ -1,6 +1,6 @@
 # Enemies
 
-Everything that wants you to stay in the temple. All numbers come from the game itself ([data.ts](../src/data.ts)).
+Everything that wants you to stay in the temple. All numbers come from the game itself ([data.ts](../src/data.ts)) and are for a normal game. [Hardcore](#hardcore) changes some of them.
 
 > **Spoilers:** the last two entries give away the final fight.
 
@@ -274,4 +274,30 @@ Each heart has 90 health, and any weapon can break it. Every one that breaks stu
 
 ## Hardcore
 
-A switch in Settings. Both forms of the boss have three times the health, and the limbs of the second form take three times the damage to remove. Nothing else changes.
+Chosen when you start a new game, and kept until it ends. The leaderboard marks these runs.
+
+- **You take 50% more damage** from every blow, bullet and falling stone. Blocking still takes away 70%.
+- **Everyone has 50% more health.** Both forms of the boss have three times as much, and the limbs of its second form take three times the damage to remove.
+- **They hear your steps 40% further away:** walking within 7 m and running within 12.6 m. Crouching still makes no sound, and shots are heard as before.
+
+| Enemy | Health | Damage |
+|---|---|---|
+| Cultist | 150 | 30 |
+| Rifleman | 120 | 21 |
+| Brute | 330 | 67.5 |
+| Thrall | 225 | 37.5 |
+| High Priest | 900 | 45 |
+| The changed form | 1800 | 45 to 67.5 |
+
+Hits to kill in hardcore:
+
+| Weapon | Cultist | Rifleman | Brute | Thrall | High Priest |
+|---|---|---|---|---|---|
+| Knife | 8 | 6 | 17 | 12 | 45 |
+| Axe, quick | 3 | 2 | 5 | 4 | 13 |
+| Axe, fully charged | 2 | 2 | 4 | 3 | 9 |
+| Revolver, head | 1 | 1 | 9 | 4 | 18 |
+| Revolver, body | 3 | 2 | 6 | 4 | 22 |
+| Shotgun, every pellet | 1 | 1 | 6 | 2 | 18 |
+
+**How to survive it:** do not trade blows. Wait for an attack, parry it, then strike. Crouch past anyone you do not have to fight: a knife in the back still kills any human at once.
