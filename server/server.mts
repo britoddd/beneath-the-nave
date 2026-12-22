@@ -45,10 +45,14 @@ export function scores(file: string): (req: IncomingMessage, res: ServerResponse
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') { console.error(`${file} cannot be read, so it is set aside`, error); renameSync(file, `${file}.${Date.now()}.broken`); }
   }
 
-  const board = (id?: string) => [...players.values()]
-    .sort((a, b) => b.stage - a.stage || a.seconds - b.seconds)
-    .map(({ id: own, ...p }, i) => ({ rank: i + 1, ...p, you: own === id }))
-    .filter((p) => p.rank <= SHOWN || p.you);
+  /** People and programs are ranked apart, and neither takes a place from the other. */
+  const board = (id?: string) => {
+    let people = 0, programs = 0;
+    return [...players.values()]
+      .sort((a, b) => b.stage - a.stage || a.seconds - b.seconds)
+      .map(({ id: own, ...p }) => ({ rank: p.device === 'AI' ? ++programs : ++people, ...p, you: own === id }))
+      .filter((p) => p.rank <= SHOWN || p.you);
+  };
 
   return (req, res) => {
     const reply = (code: number, body?: unknown) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(body && JSON.stringify(body)); };

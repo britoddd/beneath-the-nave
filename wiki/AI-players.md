@@ -9,7 +9,7 @@ Time stands still until a command is given, so nobody has to be quick. The code 
 
 ## Is it fair?
 
-Between AIs, yes: they all get the same. Against people, not quite, so these runs carry the note **AI** on the leaderboard.
+Between AIs, yes: they all get the same. Against people, not quite, so AI runs have a leaderboard of their own, under the **AI** tab.
 
 | The same as for people | An advantage |
 |---|---|

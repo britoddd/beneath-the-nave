@@ -36,6 +36,16 @@ test('the leaderboard ranks, renames, keeps and never gives ids away', async () 
   assert.equal([...cleanName('e' + '\u0301'.repeat(30))].length, 3);
 });
 
+test('programs are ranked apart from people', async () => {
+  const file = join(folder(), 'scores.json');
+  writeFileSync(file, JSON.stringify([...Array.from({ length: 150 }, (_, i) => player(i, { stage: 7, seconds: i, device: 'AI' })), player(200, { stage: 7, seconds: 900, device: 'PC' }), player(201, { stage: 2, seconds: 50 })]));
+  await serve(scores(file), async (url) => {
+    const rows: { name: string; rank: number; device?: string }[] = await (await fetch(url)).json();
+    assert.deepEqual(rows.filter((r) => r.device !== 'AI').map((r) => [r.name, r.rank]), [['P200', 1], ['P201', 2]]);
+    assert.equal(rows.filter((r) => r.device === 'AI').at(-1)!.rank, 100);
+  });
+});
+
 test('a run keeps its section times and the day it was made', async () => {
   const file = join(folder(), 'scores.json');
   writeFileSync(file, JSON.stringify([player(1, { stage: 1, seconds: 50 })])); // from before either was kept

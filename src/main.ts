@@ -849,28 +849,36 @@ function timed(r: Row): HTMLElement {
 
 /** A player's name, and under it what their run was played on. */
 function noted(r: Row): Node {
-  const cell = document.createDocumentFragment(), note = [r.device === 'mobile' ? 'Mobile' : r.device, r.hardcore && 'Hardcore'].filter(Boolean).join(', ');
+  const cell = document.createDocumentFragment(), note = [r.device === 'mobile' ? 'Mobile' : r.device === 'PC' && 'PC', r.hardcore && 'Hardcore'].filter(Boolean).join(', ');
   cell.append(r.name);
   if (note) cell.append(Object.assign(document.createElement('small'), { textContent: note, className: r.hardcore ? 'hard' : '' }));
   return cell;
 }
 
+let runs: Row[] = [], programs = AI; // which of the two leaderboards is open
+function drawBoard(): void {
+  const rows = runs.filter((r) => (r.device === 'AI') === programs);
+  splits.hidden = true;
+  for (const b of document.querySelectorAll<HTMLElement>('#board [data-ai]')) b.setAttribute('aria-pressed', String((b.dataset.ai === 'true') === programs));
+  $('rows').replaceChildren(...rows.map((r) => {
+    const row = document.createElement('tr');
+    row.className = r.you ? 'you' : '';
+    row.append(...[r.rank, noted(r), STAGES[r.stage]?.name ?? 'Escaped', r.stage ? timed(r) : '', r.stage ? r.deaths : ''].map((v) => { const cell = document.createElement('td'); cell.append(v instanceof Node ? v : String(v)); return cell; }));
+    return row;
+  }));
+  $('boardText').textContent = nameLost() ? 'Somebody else has your name. Choose another in Settings, and your best run appears here.' : rows.length ? '' : programs ? 'No AI has gone in yet' : 'Nobody has gone in yet';
+  $('rows').querySelector('.you')?.scrollIntoView({ block: 'nearest' });
+}
+for (const b of document.querySelectorAll<HTMLElement>('#board [data-ai]')) b.addEventListener('click', () => { programs = b.dataset.ai === 'true'; drawBoard(); });
+
 /** Everybody's furthest run, the best first. */
 async function showBoard(): Promise<void> {
-  const body = $('rows'), told = $('boardText');
-  splits.hidden = true;
-  told.textContent = body.childElementCount ? '' : 'Loading…';
+  drawBoard();
+  if (!runs.length) $('boardText').textContent = 'Loading…';
   try {
-    const rows = await leaderboard();
-    body.replaceChildren(...rows.map((r) => {
-      const row = document.createElement('tr');
-      row.className = r.you ? 'you' : '';
-      row.append(...[r.rank, noted(r), STAGES[r.stage]?.name ?? 'Escaped', r.stage ? timed(r) : '', r.stage ? r.deaths : ''].map((v) => { const cell = document.createElement('td'); cell.append(v instanceof Node ? v : String(v)); return cell; }));
-      return row;
-    }));
-    told.textContent = nameLost() ? 'Somebody else has your name. Choose another in Settings, and your best run appears here.' : rows.length ? '' : 'Nobody has gone in yet';
-    body.querySelector('.you')?.scrollIntoView({ block: 'nearest' });
-  } catch { told.textContent = 'The leaderboard cannot be reached. Your best run is kept, and sent next time.'; }
+    runs = await leaderboard();
+    drawBoard();
+  } catch { $('boardText').textContent = 'The leaderboard cannot be reached. Your best run is kept, and sent next time.'; }
 }
 
 /** Nobody goes in without a name. */
