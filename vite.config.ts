@@ -1,10 +1,18 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
+import { scores } from './server/server.mts';
 
 export default defineConfig({
   base: './', // works from any folder of a website, as on itch.io
   server: { watch: { ignored: ['**/logs/**'] } },
   plugins: [{
+    name: 'leaderboard', // the same one the finished game's server keeps
+    apply: 'serve',
+    configureServer({ middlewares, config }) {
+      mkdirSync(`${config.root}/logs`, { recursive: true });
+      middlewares.use('/scores', scores(`${config.root}/logs/scores.json`));
+    },
+  }, {
     name: 'boss-fight-log', // testing only, see src/fightlog.ts
     apply: 'serve',
     configureServer({ middlewares, config }) {

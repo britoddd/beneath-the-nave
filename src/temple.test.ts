@@ -176,7 +176,7 @@ test('a save survives a round trip, and damaged ones are refused', () => {
   for (const i of STAGES.keys()) assert.deepEqual(parseSave(JSON.stringify(newSave(i))), newSave(i));
   const good = newSave(4);
   for (const bad of [null, '', '{', 'null', '[]', '5']) assert.equal(parseSave(bad), undefined);
-  for (const change of [{ stage: 9 }, { stage: 1.5 }, { health: 0 }, { health: 'x' }, { revolver: [7, 0] }, { shotgun: 3 }, { taken: [1] }, { open: undefined }]) assert.equal(parseSave(JSON.stringify({ ...good, ...change })), undefined);
+  for (const change of [{ stage: 9 }, { stage: 1.5 }, { health: 0 }, { health: 'x' }, { revolver: [7, 0] }, { shotgun: 3 }, { taken: [1] }, { open: undefined }, { run: null }, { run: { seconds: 'x', deaths: 0 } }, { run: { seconds: 1, deaths: -1 } }]) assert.equal(parseSave(JSON.stringify({ ...good, ...change })), undefined);
 });
 
 test('every note has its text, under 80 words', () => {

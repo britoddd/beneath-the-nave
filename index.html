@@ -79,6 +79,12 @@
   .panel label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 20px; min-height: 32px; margin: 0; padding: 5px 0; }
   .panel label small { grid-column: 1; font-size: 14px; color: #b7a67f; }
   .panel input { accent-color: #d9a441; } .panel [type=checkbox] { width: 19px; height: 19px; margin: 0; } .panel [type=range] { width: 170px; }
+  .panel .rows, .panel > p { display: block; margin: 0; padding: 0; border: 0; } .panel .rows { max-height: min(52vh, 460px); overflow: auto; scrollbar-color: #5a4727 #0c0906; }
+  #defaults { margin-top: 10px; padding: 7px 18px; font-size: 16px; }
+  #board table { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; } #board :is(th, td) { padding: 5px 14px 5px 0; text-align: left; font-weight: normal; white-space: nowrap; } #board :is(th, td):is(:first-child, :nth-child(n+4)) { text-align: right; } #board :is(th, td):last-child { padding-right: 4px; }
+  #board th { position: sticky; top: 0; color: #c0a86e; background: #0c0906; } #board td:nth-child(2) { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; } #board .you { color: #fff3d6; background: #d9a44126; }
+  input:is([type=text], :not([type])) { box-sizing: border-box; font: inherit; color: #f4ecdc; background: #1d1710; border: 1px solid #8a6a2c; padding: 7px 10px; } .panel #name { width: 170px; }
+  #who > div { width: min(400px, 100vw - 48px); } #who h1 { line-height: 1.15; } #who p { margin: 6px 0 18px; color: #b7a67f; } #who input { width: 100%; font-size: 21px; padding: 10px 14px; }
   .panel div { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 14px; border-top: 1px solid #3a2d1a; }
   .panel div label { display: contents; } .panel select { flex: 1; min-width: 0; color: #d8cfbf; background: #1d1710; border: 1px solid #5a4727; padding: 8px; } .panel div button { padding: 7px 22px; }
   @media (min-width: 1600px) and (min-height: 860px) { #menu > div { zoom: 1.35; } }
@@ -184,10 +190,16 @@
     <button id="resume" hidden disabled>Continue</button>
     <button id="new" disabled>New game</button>
     <button id="retry" hidden>Restart this part</button>
+    <button data-panel="board" aria-expanded="false">Leaderboard</button>
     <button data-panel="controls" aria-expanded="false">Controls</button>
     <button data-panel="settings" aria-expanded="false">Settings</button>
   </nav>
   <p id="menuText" role="status">Loading…</p>
+  <section id="board" class="panel" aria-label="Leaderboard" hidden>
+    <h2>Leaderboard</h2>
+    <div class="rows" tabindex="0"><table><thead><tr><th scope="col"><span aria-label="Place">#</span></th><th scope="col">Name</th><th scope="col">Reached</th><th scope="col">Time</th><th scope="col">Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p id="boardText" role="status"></p>
+  </section>
   <section id="controls" class="panel" aria-label="Controls" hidden>
     <h2>Controls</h2>
     <dl class="thumbs">
@@ -218,14 +230,22 @@
   </section>
   <section id="settings" class="panel" aria-label="Settings" hidden>
     <h2>Settings</h2>
+    <label>Name <input id="name" maxlength="20" required pattern=".*[\p{L}\p{N}].*" title="At least one letter or number" autocomplete="nickname" spellcheck="false"><small>Everyone can see it on the leaderboard</small></label>
     <label>Look sensitivity <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1"></label>
     <label>View bobbing <input id="bobbing" type="checkbox" checked></label>
     <label>Reduced gore <input id="gore" type="checkbox"></label>
     <label>Hide the display <input id="bareHud" type="checkbox"><small>Health, stamina, weapons and ammunition</small></label>
     <label>Hardcore <input id="hardcore" type="checkbox"><small>A far tougher High Priest</small></label>
-    <div><label>For testing, start at <select id="stage"></select></label><button id="go" class="quiet" disabled>Go</button></div>
+    <button id="defaults" class="quiet">Reset settings to default</button>
+    <div><label>For testing, start at <select id="stage" title="Not counted on the leaderboard"></select></label><button id="go" class="quiet" disabled>Go</button></div>
   </section>
 </div></div>
+<form id="who" class="page" hidden><div>
+  <h1><label for="firstName">What is your name?</label></h1>
+  <p>Everyone can see it on the leaderboard. You can change it in Settings.</p>
+  <input id="firstName" maxlength="20" required pattern=".*[\p{L}\p{N}].*" title="At least one letter or number" autocomplete="nickname" spellcheck="false">
+  <div class="row"><button>Go in</button><button type="button" id="nameless" class="quiet">Back</button></div>
+</div></form>
 <div id="letter" class="page" hidden><div>
   <div><div class="sheet" id="letterText"></div><div class="row"><button id="begin">Go to the temple</button><button id="back" class="quiet">Back</button></div></div>
   <svg viewBox="0 0 230 290" role="img" aria-label="An old photograph of two people side by side. Each wears the same broad gold ring on the right hand.">

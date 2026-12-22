@@ -9,6 +9,7 @@ import { Gore } from './gore.ts';
 import { Hotbar } from './hotbar.ts';
 import { endFrame, keys, listen, pressed, release } from './input.ts';
 import { roomAt } from './layout.ts';
+import { asTime, leaderboard, myName, reached, rename } from './leaderboard.ts';
 import { Player } from './player.ts';
 import { loadModels } from './rig.ts';
 import { Pace, damageFor, receive, type Attack } from './rules.ts';
@@ -362,12 +363,15 @@ const won = () => save.stage === SANCTUM && has('ellis');
 
 function keep(stage: number): void {
   const { fighter: f, guns: { revolver: r, shotgun: s } } = player;
-  save = { stage, health: Math.max(1, Math.round(f.health)), bandages: f.bandages, revolver: [r.loaded, r.spare], shotgun: [s.loaded, s.spare], taken: [...player.taken], open: [...opened] };
+  save = { stage, health: Math.max(1, Math.round(f.health)), bandages: f.bandages, revolver: [r.loaded, r.spare], shotgun: [s.loaded, s.spare], taken: [...player.taken], open: [...opened], run: save.run };
   writeSlot(save);
 }
+/** The time and deaths since arriving count too, even for those who leave now. The Cells are not saved, so an older game stays. */
+const keepRun = () => { if (running && save.run && save.stage) writeSlot(save); };
 /** Arriving at a stage saves the game (LV-1). */
 function enter(stage: number): void {
   keep(stage);
+  if (save.run) reached({ stage, ...save.run });
   populate(stage);
 }
 
@@ -555,6 +559,7 @@ function escape(): void {
 function finish(): void {
   ended = true;
   running = false;
+  if (save.run) reached({ stage: STAGES.length, ...save.run });
   writeSlot(undefined);
   $('end').hidden = false;
   if (document.pointerLockElement) document.exitPointerLock(); else setPlaying(false);
@@ -616,6 +621,7 @@ function holdStill(next?: Lesson): void {
 let last = performance.now(), shadowAge = 0, frames = 0, frameClock = 0, clock = 0;
 
 function step(real: number): void {
+  if (save.run && player.fighter.health > 0) save.run.seconds += real;
   if (lesson) { // a moment to read before a press counts, for those who were already clicking
     if ((lessonTime += real) < 0.35 || !pressed.has(lesson.button)) { endFrame(); return; }
     holdStill();
@@ -666,6 +672,7 @@ function step(real: number): void {
   write($('prompt'), worded(finishable ? 'E: finish' : seen ? `E: ${seen.label}` : ''));
   if (touching()) showTouch(player, finishable || !!seen);
   if (!alive) {
+    if (!dead && save.run) { save.run.deaths++; keepRun(); }
     dead += real;
     $('dead').hidden = dead < 1;
     if (dead > 1 && (pressed.has('KeyE') || pressed.has('left'))) { endFrame(); load(save); return; }
@@ -766,7 +773,7 @@ function setPlaying(on: boolean): void {
   playing = on;
   frames = frameClock = 0;
   if (on && pending) { load(pending); pending = undefined; }
-  if (on) $('letter').hidden = true; else release();
+  if (on) $('letter').hidden = true; else { release(); keepRun(); }
   showMenu();
 }
 
@@ -787,9 +794,48 @@ listenTouch(() => playing, () => reading || dead > 1, () => setPlaying(false));
 resize();
 if ('requestFullscreen' in document.documentElement) for (const e of document.querySelectorAll('.iphone')) e.remove();
 for (const p of document.querySelectorAll('[data-worded]')) p.after(Object.assign(document.createElement(p.tagName), { className: 'thumbs', textContent: reworded(p.textContent!) }));
+
+/** Everybody's furthest run, the best first. */
+async function showBoard(): Promise<void> {
+  const body = $('rows'), told = $('boardText');
+  told.textContent = body.childElementCount ? '' : 'Loading…';
+  try {
+    const rows = await leaderboard();
+    body.replaceChildren(...rows.map((r) => {
+      const row = document.createElement('tr');
+      row.className = r.you ? 'you' : '';
+      row.append(...[r.rank, r.name, STAGES[r.stage]?.name ?? 'Escaped', r.stage ? asTime(r.seconds) : '', r.stage ? r.deaths : ''].map((v) => Object.assign(document.createElement('td'), { textContent: String(v) })));
+      return row;
+    }));
+    told.textContent = rows.length ? '' : 'Nobody has gone in yet';
+    body.querySelector('.you')?.scrollIntoView({ block: 'nearest' });
+  } catch { told.textContent = 'The leaderboard cannot be reached. Your best run is kept, and sent next time.'; }
+}
+
+/** Nobody goes in without a name. */
+let entering = () => {};
+function named(go: () => void): void {
+  if (myName()) { go(); return; }
+  entering = go;
+  $('who').hidden = false;
+  $('firstName').focus({ preventScroll: true });
+}
+const nameBox = $<HTMLInputElement>('name');
+$('who').addEventListener('submit', (e) => {
+  e.preventDefault();
+  rename($<HTMLInputElement>('firstName').value.trim());
+  nameBox.value = myName();
+  $('who').hidden = true;
+  entering();
+});
+$('nameless').addEventListener('click', () => { $('who').hidden = true; });
+nameBox.value = myName();
+nameBox.addEventListener('change', () => { if (nameBox.reportValidity()) rename(nameBox.value.trim()); else nameBox.value = myName(); });
+leaderboard().catch(() => {}); // sends whatever could not be sent last time
+
 for (const b of document.querySelectorAll<HTMLButtonElement>('#menu nav button')) {
-  b.addEventListener('pointerenter', () => b.focus());
-  if (b.dataset.panel) b.addEventListener('click', () => openPanel(b.getAttribute('aria-expanded') === 'true' ? undefined : b.dataset.panel));
+  b.addEventListener('pointerenter', () => { if (document.activeElement !== nameBox) b.focus(); });
+  if (b.dataset.panel) b.addEventListener('click', () => { openPanel(b.getAttribute('aria-expanded') === 'true' ? undefined : b.dataset.panel); if (!$('board').hidden) showBoard(); });
 }
 $('menu').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { document.querySelector<HTMLElement>('[aria-expanded=true]')?.focus(); openPanel(); }
@@ -797,9 +843,9 @@ $('menu').addEventListener('keydown', (e) => {
   if (way && at >= 0) { e.preventDefault(); all[(at + way + all.length) % all.length].focus(); }
 });
 $('letterText').textContent = LETTER;
-$('resume').addEventListener('click', () => play(running ? undefined : readSlot()));
+$('resume').addEventListener('click', () => named(() => play(running ? undefined : readSlot())));
 $('retry').addEventListener('click', () => play(save));
-$('new').addEventListener('click', () => { $('letter').hidden = false; $('begin').focus({ preventScroll: true }); });
+$('new').addEventListener('click', () => named(() => { $('letter').hidden = false; $('begin').focus({ preventScroll: true }); }));
 $('begin').addEventListener('click', () => { taught.clear(); play(newSave()); });
 $('back').addEventListener('click', () => { $('letter').hidden = true; });
 $('again').addEventListener('click', () => { ended = false; $('end').hidden = true; showMenu(); });
@@ -822,9 +868,16 @@ for (const box of [hardcore, bobbing]) { // remembered between visits
   box.addEventListener('change', () => { player.bobbing = bobbing.checked; try { localStorage.setItem(`${SLOT}-${box.id}`, box.checked ? 'on' : 'off'); } catch { /* as for the save */ } });
 }
 player.bobbing = bobbing.checked;
+$('defaults').addEventListener('click', () => { // as they stand in index.html; the name is no setting to lose
+  for (const box of document.querySelectorAll<HTMLInputElement>('#settings input:not(#name)')) {
+    box.value = box.defaultValue;
+    box.checked = box.defaultChecked;
+    box.dispatchEvent(new Event(box.type === 'range' ? 'input' : 'change'));
+  }
+});
 const picker = $<HTMLSelectElement>('stage');
 picker.append(...STAGES.map(({ name }, i) => new Option(name, String(i))));
-$('go').addEventListener('click', () => { taught.clear(); play(newSave(+picker.value)); });
+$('go').addEventListener('click', () => named(() => { taught.clear(); play(newSave(+picker.value)); }));
 
 player.load(save, STAGES[0].at);
 player.update(0, 0); // puts the empty hands out of the picture

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "test": "node --test src/*.test.ts"
+    "test": "node --test src/*.test.ts server/*.test.ts",
+    "pack": "npm run build && %SystemRoot%\\System32\\tar.exe -a -c -f beneath-the-nave.zip -C dist index.html assets models -C ../server server.mts start.sh"
   },
   "dependencies": {
     "three": "^0.188.0"

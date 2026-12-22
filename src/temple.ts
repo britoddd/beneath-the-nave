@@ -82,14 +82,14 @@ export const before = (stage: number) => ({
 
 // ---- saving (LV-1, TE-4)
 
-/** Everything held on arrival at a stage. Weapons, keys and seals are simply things taken. */
-export interface Save { stage: number; health: number; bandages: number; revolver: [loaded: number, spare: number]; shotgun: [loaded: number, spare: number]; taken: string[]; open: string[] }
+/** Everything held on arrival at a stage. Weapons, keys and seals are simply things taken. Only games begun at the start have a run, for the leaderboard. */
+export interface Save { stage: number; health: number; bandages: number; revolver: [loaded: number, spare: number]; shotgun: [loaded: number, spare: number]; taken: string[]; open: string[]; run?: { seconds: number; deaths: number } }
 
 export function newSave(stage = 0): Save {
   const { taken, open } = before(stage);
   if (stage === ESCAPE) taken.push('ellis');
   const some = stage > NAVE ? 4 : 0; // when testing from a later stage, about what a player would have left
-  return { stage, health: 100, bandages: stage ? 1 : 0, revolver: stage > NAVE ? [6, some] : [0, 0], shotgun: stage > LIBRARY ? [2, 2] : [0, 0], taken, open };
+  return { stage, health: 100, bandages: stage ? 1 : 0, revolver: stage > NAVE ? [6, some] : [0, 0], shotgun: stage > LIBRARY ? [2, 2] : [0, 0], taken, open, ...(stage ? {} : { run: { seconds: 0, deaths: 0 } }) };
 }
 
 /** A missing or damaged save gives nothing, and the game starts anew. */
@@ -100,7 +100,8 @@ export function parseSave(text: string | null): Save | undefined {
     const gun = (g: unknown, loaded: number, spare: number) => Array.isArray(g) && g.length === 2 && whole(g[0], loaded) && whole(g[1], spare);
     const list = (l: unknown) => Array.isArray(l) && l.every((v) => typeof v === 'string');
     const good = whole(s.stage, STAGES.length - 1) && s.health > 0 && s.health <= 100 && whole(s.bandages, BANDAGE.max)
-      && gun(s.revolver, REVOLVER.capacity, REVOLVER.maxSpare) && gun(s.shotgun, SHOTGUN.capacity, SHOTGUN.maxSpare) && list(s.taken) && list(s.open);
+      && gun(s.revolver, REVOLVER.capacity, REVOLVER.maxSpare) && gun(s.shotgun, SHOTGUN.capacity, SHOTGUN.maxSpare) && list(s.taken) && list(s.open)
+      && (s.run === undefined || (s.run?.seconds >= 0 && whole(s.run.deaths, 1e5)));
     return good ? s : undefined;
   } catch { return undefined; }
 }
