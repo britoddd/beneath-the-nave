@@ -4,8 +4,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-/** What a browser sends: the player's best run. The id is their secret, so it is never sent out again. */
-interface Player { id: string; name: string; stage: number; seconds: number; deaths: number }
+/** What a browser sends: the player's best run, with the seconds taken by the end of each stage. The id is their secret, so it is never sent out again. `when` is added here. */
+interface Player { id: string; name: string; stage: number; seconds: number; deaths: number; at?: number[]; when?: number }
 
 const ESCAPED = 7; // one past the last stage
 const SHOWN = 100, MOST = 5000;
@@ -14,20 +14,33 @@ const SHOWN = 100, MOST = 5000;
 export const cleanName = (name: string): string =>
   [...name.normalize('NFC').replace(/\s/g, ' ').replace(/\p{C}/gu, '').replace(/ +/g, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1').trim()].slice(0, 20).join('').trim();
 
+/** Names that come to the same here cannot both be used: "Ann Lee" and "annlee" do. */
+// ponytail: letters of other alphabets that only look alike still pass, a table of them if anybody abuses it
+const nameKey = (name: string): string => name.normalize('NFKC').toLowerCase().replaceAll(' ', '');
+
 function parsePlayer(text: string): Player | undefined {
   try {
-    const { id, name, stage, seconds, deaths } = JSON.parse(text);
+    const { id, name, stage, seconds, deaths, at } = JSON.parse(text);
     const whole = (n: unknown, max: number) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max;
     if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id) || typeof name !== 'string' || !whole(stage, ESCAPED) || !whole(seconds, 1e7) || !whole(deaths, 1e5)) return;
+    if (at !== undefined && !(Array.isArray(at) && at.length === stage && at.every((t, i) => whole(t, seconds) && t >= (at[i - 1] ?? 0)))) return;
     const clean = cleanName(name);
-    return /[\p{L}\p{N}]/u.test(clean) ? { id, name: clean, stage, seconds, deaths } : undefined;
+    return /[\p{L}\p{N}]/u.test(clean) ? { id, name: clean, stage, seconds, deaths, at } : undefined;
   } catch { return; }
 }
 
 /** Answers GET with the leaderboard. POST puts a player on it first, and marks their row. */
 export function scores(file: string): (req: IncomingMessage, res: ServerResponse) => void {
   let players = new Map<string, Player>();
-  try { players = new Map((JSON.parse(readFileSync(file, 'utf8')) as Player[]).map((p) => [p.id, p])); } catch (error) {
+  try {
+    const taken = new Set<string>();
+    players = new Map((JSON.parse(readFileSync(file, 'utf8')) as Player[]).map((p) => { // names could once be shared: whoever came first keeps theirs, and the others are asked for a new one
+      let { name } = p;
+      for (let n = 2; taken.has(nameKey(name)); n++) name = `${[...p.name].slice(0, 16).join('')} ${n}`;
+      taken.add(nameKey(name));
+      return [p.id, { ...p, name }];
+    }));
+  } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') { console.error(`${file} cannot be read, so it is set aside`, error); renameSync(file, `${file}.${Date.now()}.broken`); }
   }
 
@@ -46,8 +59,11 @@ export function scores(file: string): (req: IncomingMessage, res: ServerResponse
     req.on('end', () => {
       const player = parsePlayer(body);
       if (!player) return reply(400);
+      if ([...players.values()].some((p) => p.id !== player.id && nameKey(p.name) === nameKey(player.name))) return reply(409);
       if (!players.has(player.id) && players.size >= MOST) return reply(507);
-      if (JSON.stringify(players.get(player.id)) !== JSON.stringify(player)) {
+      const old = players.get(player.id), same = old && old.stage === player.stage && old.seconds === player.seconds && old.deaths === player.deaths;
+      player.when = same ? old.when : Date.now(); // a new name is no new run
+      if (JSON.stringify(old) !== JSON.stringify(player)) {
         players.set(player.id, player);
         // ponytail: rewrites the whole file each time, a database if there are ever many thousands of players
         try { writeFileSync(`${file}.new`, JSON.stringify([...players.values()], null, 1)); renameSync(`${file}.new`, file); } catch (error) { console.error('The scores could not be saved', error); }

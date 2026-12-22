@@ -1,8 +1,10 @@
 // The player's name and best run: kept in this browser, and sent to the server the game came from (server/server.mts).
 
-export interface Run { stage: number; seconds: number; deaths: number }
+/** `at` holds the seconds taken by the end of each stage. Runs from before those were kept have none. */
+export interface Run { stage: number; seconds: number; deaths: number; at?: number[] }
 interface Profile extends Run { id: string; name: string }
-export interface Row extends Run { rank: number; name: string; you: boolean }
+/** `when` is the day the server first heard of the run, in milliseconds since 1970. */
+export interface Row extends Run { rank: number; name: string; you: boolean; when?: number }
 
 /** Further is better, and among those who came equally far, faster is. */
 export const beats = (a: Run, b: Run) => a.stage > b.stage || (a.stage === b.stage && a.seconds < b.seconds);
@@ -18,23 +20,41 @@ try { me = JSON.parse(localStorage.getItem(SLOT) ?? 'null') ?? undefined; } catc
 
 export const myName = () => me?.name ?? '';
 
+/** Whether the server has given this player's name to somebody else, so that they have to choose again. */
+export const nameLost = () => !!me && !me.name;
+
+const changed = (change: Partial<Profile>): Profile => ({ id: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''), name: '', stage: 0, seconds: 0, deaths: 0, ...me, ...change });
 function keep(change: Partial<Profile>): void {
-  me = { id: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''), name: '', stage: 0, seconds: 0, deaths: 0, ...me, ...change };
+  me = changed(change);
   try { localStorage.setItem(SLOT, JSON.stringify(me)); } catch { /* as above */ }
-  leaderboard().catch(() => {}); // sent again at the next change or visit
+}
+const send = (p: Profile, signal?: AbortSignal) => fetch('scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p), keepalive: true, signal });
+
+/** False if somebody already has the name. Without a server it is kept for now, and checked at the next visit. */
+export async function rename(name: string): Promise<boolean> {
+  if (name === myName()) return true;
+  const next = changed({ name });
+  try { if ((await send(next, AbortSignal.timeout(4000))).status === 409) return false; } catch { /* no server, or a slow one */ }
+  keep({ id: next.id, name });
+  return true;
 }
 
-export function rename(name: string): void { if (name !== myName()) keep({ name }); }
-
 /** Somebody has come this far. */
-export function reached({ stage, seconds, deaths }: Run): void {
-  const run = { stage, seconds: Math.round(seconds), deaths };
-  if (me && beats(run, me)) keep(run);
+export function reached({ stage, seconds, deaths, at }: Run): void {
+  const run = { stage, seconds: Math.round(seconds), deaths, at };
+  if (!me || !beats(run, me)) return;
+  keep(run);
+  leaderboard().catch(() => {}); // sent again at the next visit
 }
 
 /** Everybody's best runs, with this player's own sent along first. */
 export async function leaderboard(): Promise<Row[]> {
-  const reply = await fetch('scores', me ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(me), keepalive: true } : undefined);
+  const sent = me?.name;
+  let reply = await (sent ? send(me!) : fetch('scores'));
+  if (reply.status === 409) {
+    if (sent === myName()) keep({ name: '' });
+    reply = await fetch('scores');
+  }
   if (!reply.ok) throw new Error(`The leaderboard answered ${reply.status}`);
   return reply.json();
 }

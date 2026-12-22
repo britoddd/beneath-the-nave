@@ -9,7 +9,7 @@ import { Gore } from './gore.ts';
 import { Hotbar } from './hotbar.ts';
 import { endFrame, keys, listen, mouse, pressed, release } from './input.ts';
 import { roomAt } from './layout.ts';
-import { asTime, leaderboard, myName, reached, rename } from './leaderboard.ts';
+import { asTime, leaderboard, myName, nameLost, reached, rename, type Row } from './leaderboard.ts';
 import { Player } from './player.ts';
 import { loadModels } from './rig.ts';
 import { Pace, damageFor, receive, type Attack } from './rules.ts';
@@ -27,6 +27,7 @@ const bareHud = $<HTMLInputElement>('bareHud');
 const hardcore = $<HTMLInputElement>('hardcore');
 const bobbing = $<HTMLInputElement>('bobbing');
 const raw = $<HTMLInputElement>('raw');
+const showTimer = $<HTMLInputElement>('showTimer'), showFps = $<HTMLInputElement>('showFps');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -369,8 +370,11 @@ function keep(stage: number): void {
 }
 /** The time and deaths since arriving count too, even for those who leave now. The Cells are not saved, so an older game stays. */
 const keepRun = () => { if (running && save.run && save.stage) writeSlot(save); };
+/** The stages before this one end now, for the leaderboard. */
+function endStages(stage: number): void { const { at, seconds } = save.run ?? {}; while (at && at.length < stage) at.push(Math.round(seconds!)); }
 /** Arriving at a stage saves the game (LV-1). */
 function enter(stage: number): void {
+  endStages(stage);
   keep(stage);
   if (save.run) reached({ stage, ...save.run });
   populate(stage);
@@ -560,6 +564,7 @@ function escape(): void {
 function finish(): void {
   ended = true;
   running = false;
+  endStages(STAGES.length);
   if (save.run) reached({ stage: STAGES.length, ...save.run });
   writeSlot(undefined);
   $('end').hidden = false;
@@ -623,6 +628,7 @@ let last = performance.now(), shadowAge = 0, frames = 0, frameClock = 0, clock =
 
 function step(real: number): void {
   if (save.run && player.fighter.health > 0) save.run.seconds += real;
+  write($('timer'), save.run ? asTime(Math.floor(save.run.seconds)) : '');
   if (lesson) { // a moment to read before a press counts, for those who were already clicking
     if ((lessonTime += real) < 0.35 || !pressed.has(lesson.button)) { endFrame(); return; }
     holdStill();
@@ -763,6 +769,9 @@ function showMenu(): void {
 
 const choices = () => [...document.querySelectorAll<HTMLButtonElement>('#menu nav button:not([hidden])')];
 function openPanel(id?: string): void {
+  splits.hidden = true;
+  nameBox.value = myName(); // not one that was refused
+  nameBox.setCustomValidity('');
   for (const b of document.querySelectorAll<HTMLElement>('[data-panel]')) {
     const open = b.dataset.panel === id;
     $(b.dataset.panel!).hidden = !open;
@@ -799,19 +808,41 @@ resize();
 if ('requestFullscreen' in document.documentElement) for (const e of document.querySelectorAll('.iphone')) e.remove();
 for (const p of document.querySelectorAll('[data-worded]')) p.after(Object.assign(document.createElement(p.tagName), { className: 'thumbs', textContent: reworded(p.textContent!) }));
 
+const splits = $('splits');
+for (const [on, what] of [[document, 'pointerdown'], [$('rows').closest('.rows')!, 'scroll']] as const) on.addEventListener(what, () => { splits.hidden = true; });
+/** A run's time. Pointing at it, tapping it or reaching it by keyboard shows each section's own time, and the day. */
+function timed(r: Row): HTMLElement {
+  const b = Object.assign(document.createElement('button'), { textContent: asTime(r.seconds) });
+  b.setAttribute('aria-describedby', 'splits');
+  const line = (tag: string, textContent: string) => Object.assign(document.createElement(tag), { textContent });
+  const show = () => {
+    splits.replaceChildren(...(r.at?.flatMap((t, i) => [line('dt', STAGES[i].name), line('dd', asTime(t - (r.at![i - 1] ?? 0)))]) ?? [line('p', 'This run is from before section times were kept')]));
+    if (r.when) splits.append(line('p', `Recorded ${new Date(r.when).toLocaleDateString('en-GB', { dateStyle: 'long' })}`));
+    splits.hidden = false;
+    const { left, top, height } = b.getBoundingClientRect(), { offsetWidth: w, offsetHeight: h } = splits;
+    splits.style.left = `${Math.max(8, left - w - 12)}px`;
+    splits.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, top + height / 2 - h / 2))}px`;
+  };
+  for (const what of ['pointerenter', 'focus', 'click']) b.addEventListener(what, show);
+  b.addEventListener('blur', () => { splits.hidden = true; });
+  b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') splits.hidden = true; }); // a finger leaves as soon as it is lifted
+  return b;
+}
+
 /** Everybody's furthest run, the best first. */
 async function showBoard(): Promise<void> {
   const body = $('rows'), told = $('boardText');
+  splits.hidden = true;
   told.textContent = body.childElementCount ? '' : 'Loading…';
   try {
     const rows = await leaderboard();
     body.replaceChildren(...rows.map((r) => {
       const row = document.createElement('tr');
       row.className = r.you ? 'you' : '';
-      row.append(...[r.rank, r.name, STAGES[r.stage]?.name ?? 'Escaped', r.stage ? asTime(r.seconds) : '', r.stage ? r.deaths : ''].map((v) => Object.assign(document.createElement('td'), { textContent: String(v) })));
+      row.append(...[r.rank, r.name, STAGES[r.stage]?.name ?? 'Escaped', r.stage ? timed(r) : '', r.stage ? r.deaths : ''].map((v) => { const cell = document.createElement('td'); cell.append(v instanceof Node ? v : String(v)); return cell; }));
       return row;
     }));
-    told.textContent = rows.length ? '' : 'Nobody has gone in yet';
+    told.textContent = nameLost() ? 'Somebody else has your name. Choose another in Settings, and your best run appears here.' : rows.length ? '' : 'Nobody has gone in yet';
     body.querySelector('.you')?.scrollIntoView({ block: 'nearest' });
   } catch { told.textContent = 'The leaderboard cannot be reached. Your best run is kept, and sent next time.'; }
 }
@@ -821,21 +852,34 @@ let entering = () => {};
 function named(go: () => void): void {
   if (myName()) { go(); return; }
   entering = go;
+  $('lostName').hidden = !nameLost();
   $('who').hidden = false;
   $('firstName').focus({ preventScroll: true });
 }
 const nameBox = $<HTMLInputElement>('name');
-$('who').addEventListener('submit', (e) => {
+/** Takes the name in a box, unless somebody has it already. */
+async function takeName(box: HTMLInputElement): Promise<boolean> {
+  const name = box.value.trim(), free = await rename(name);
+  if (!free && box.value.trim() === name) { box.setCustomValidity('Somebody already has this name. Choose another.'); box.reportValidity(); }
+  if (free) nameBox.value = myName();
+  return free;
+}
+for (const box of [nameBox, $<HTMLInputElement>('firstName')]) box.addEventListener('input', () => box.setCustomValidity(''));
+let asking = false;
+$('who').addEventListener('submit', async (e) => {
   e.preventDefault();
-  rename($<HTMLInputElement>('firstName').value.trim());
-  nameBox.value = myName();
+  if (asking) return;
+  asking = true;
+  const free = await takeName($('firstName'));
+  asking = false;
+  if (!free || $('who').hidden) return; // gone back meanwhile
   $('who').hidden = true;
   entering();
 });
 $('nameless').addEventListener('click', () => { $('who').hidden = true; });
 nameBox.value = myName();
-nameBox.addEventListener('change', () => { if (nameBox.reportValidity()) rename(nameBox.value.trim()); else nameBox.value = myName(); });
-leaderboard().catch(() => {}); // sends whatever could not be sent last time
+nameBox.addEventListener('change', () => { if (nameBox.reportValidity()) takeName(nameBox); else { nameBox.value = myName(); nameBox.setCustomValidity(''); } });
+leaderboard().then(() => { if (nameLost()) nameBox.value = ''; }, () => {}); // sends whatever could not be sent last time
 
 for (const b of document.querySelectorAll<HTMLButtonElement>('#menu nav button')) {
   b.addEventListener('pointerenter', () => { if (document.activeElement !== nameBox) b.focus(); });
@@ -867,11 +911,12 @@ player.sensitivity = +sens.value;
 sens.addEventListener('input', () => { player.sensitivity = +sens.value; try { localStorage.setItem(`${SLOT}-sens`, sens.value); } catch { /* as for the save */ } });
 $<HTMLInputElement>('gore').addEventListener('change', (e) => { gore.reduced = (e.target as HTMLInputElement).checked; });
 bareHud.addEventListener('change', () => { $('bars').hidden = bareHud.checked; $('hotbar').hidden = bareHud.checked && !touching(); if (bareHud.checked) $('ammo').hidden = true; });
-for (const box of [hardcore, bobbing, raw]) { // remembered between visits
+const applyBoxes = () => { player.bobbing = bobbing.checked; $('timer').hidden = !showTimer.checked; $('fps').hidden = !showFps.checked; };
+for (const box of [hardcore, bobbing, raw, showTimer, showFps]) { // remembered between visits
   try { box.checked = (localStorage.getItem(`${SLOT}-${box.id}`) ?? (box.checked ? 'on' : 'off')) === 'on'; } catch { /* as for the save */ }
-  box.addEventListener('change', () => { player.bobbing = bobbing.checked; try { localStorage.setItem(`${SLOT}-${box.id}`, box.checked ? 'on' : 'off'); } catch { /* as for the save */ } });
+  box.addEventListener('change', () => { applyBoxes(); try { localStorage.setItem(`${SLOT}-${box.id}`, box.checked ? 'on' : 'off'); } catch { /* as for the save */ } });
 }
-player.bobbing = bobbing.checked;
+applyBoxes();
 $('defaults').addEventListener('click', () => { // as they stand in index.html; the name is no setting to lose
   for (const box of document.querySelectorAll<HTMLInputElement>('#settings input:not(#name)')) {
     box.value = box.defaultValue;

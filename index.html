@@ -53,7 +53,7 @@
   #dead small { display: block; font-size: 16px; }
   .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
   button.quiet { color: #d8cfbf; background: #2b241c; }
-  #fps { position: absolute; right: 16px; top: 12px; font: 12px monospace; opacity: .6; }
+  #counters { position: absolute; right: 28px; top: 24px; text-align: right; font-size: 17px; line-height: 1.4; font-variant-numeric: lining-nums tabular-nums; color: #d8cfbf; text-shadow: 0 1px 4px #000; } #fps { font-size: 14px; }
   h1 { font-weight: normal; font-size: 34px; margin: 0 0 4px; }
   #menu, .page { font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
   #menu { position: fixed; inset: 0; overflow: auto; background: linear-gradient(90deg, #050403f0, #050403b0 32%, #05040300 66%), linear-gradient(0deg, #050403d0, #05040300 34%); }
@@ -83,6 +83,9 @@
   #defaults { margin-top: 10px; padding: 7px 18px; font-size: 16px; }
   #board table { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; } #board :is(th, td) { padding: 5px 14px 5px 0; text-align: left; font-weight: normal; white-space: nowrap; } #board :is(th, td):is(:first-child, :nth-child(n+4)) { text-align: right; } #board :is(th, td):last-child { padding-right: 4px; }
   #board th { position: sticky; top: 0; color: #c0a86e; background: #0c0906; } #board td:nth-child(2) { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; } #board .you { color: #fff3d6; background: #d9a44126; }
+  #board td button { padding: 0; font: inherit; color: inherit; background: none; text-decoration: underline dotted #d9a441; text-underline-offset: 4px; }
+  #splits { position: fixed; display: grid; grid-template-columns: auto auto; gap: 4px 22px; margin: 0; padding: 12px 16px; max-width: 250px; box-sizing: border-box; font-size: 16px; line-height: 1.35; font-variant-numeric: lining-nums tabular-nums; color: #f4ecdc; background: #1d1710; border: 1px solid #8a6a2c; pointer-events: none; }
+  #splits dt { color: #c0a86e; } #splits dd { margin: 0; text-align: right; } #splits p { grid-column: 1 / 3; margin: 0; } #splits dd + p { margin-top: 5px; padding-top: 7px; border-top: 1px solid #5a4727; }
   input:is([type=text], :not([type])) { box-sizing: border-box; font: inherit; color: #f4ecdc; background: #1d1710; border: 1px solid #8a6a2c; padding: 7px 10px; } .panel #name { width: 170px; }
   #who > div { width: min(400px, 100vw - 48px); } #who h1 { line-height: 1.15; } #who p { margin: 6px 0 18px; color: #b7a67f; } #who input { width: 100%; font-size: 21px; padding: 10px 14px; }
   .panel div { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 14px; border-top: 1px solid #3a2d1a; }
@@ -119,7 +122,7 @@
   .frozen #touch button { opacity: .25; } .frozen #lesson.left ~ #touch [data-key=left], .frozen #lesson.right ~ #touch [data-key=right] { opacity: 1; background: #d9a441; color: #0b0907; text-shadow: none; }
   .touch #bars { left: 16px; bottom: auto; top: 10px; width: 108px; } .touch.frozen #objective { visibility: hidden; }
   .touch #objective { left: 16px; top: 44px; max-width: 230px; font-size: 14px; line-height: 1.35; }
-  .touch #fps { display: none; }
+  .touch #counters { right: 12px; top: 58px; font-size: 14px; } .touch #fps { font-size: 12px; }
   .touch #hotbar { left: 50%; right: auto; top: 6px; transform: translateX(-50%); grid-auto-flow: column; gap: 5px; width: auto; }
   .touch #hotbar div, .touch #hotbar div.small { pointer-events: auto; touch-action: none; position: relative; grid-template-columns: 1fr; box-sizing: border-box; width: 62px; height: 44px; padding: 0 3px; border-right: 0; border-bottom: 3px solid transparent; transform: none; }
   .touch #hotbar div.held { border-color: #d9a441; } .touch #hotbar b { display: none; } .touch #hotbar i { font-size: 0; }
@@ -162,7 +165,7 @@
     <button data-key="pause" aria-label="Pause"></button>
   </div>
   <div id="turn">Turn your phone sideways to play</div>
-  <div id="fps"></div>
+  <div id="counters"><div id="timer"></div><div id="fps"></div></div>
 </div>
 <div id="note" class="page" hidden><div class="sheet"><h2 id="noteTitle"></h2><div id="noteText"></div><p data-worded>E: put it back</p></div></div>
 <div id="menu"><div>
@@ -230,19 +233,22 @@
   </section>
   <section id="settings" class="panel" aria-label="Settings" hidden>
     <h2>Settings</h2>
-    <label>Name <input id="name" maxlength="20" required pattern=".*[\p{L}\p{N}].*" title="At least one letter or number" autocomplete="nickname" spellcheck="false"><small>Everyone can see it on the leaderboard</small></label>
+    <label>Name <input id="name" maxlength="20" required pattern=".*[\p{L}\p{N}].*" title="At least one letter or number" autocomplete="nickname" spellcheck="false"><small>Everyone can see it on the leaderboard. No two players can have the same one</small></label>
     <label>Look sensitivity <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1"></label>
     <label class="keys">Raw mouse <input id="raw" type="checkbox" checked><small>Ignores the system's mouse speed and acceleration</small></label>
     <label>View bobbing <input id="bobbing" type="checkbox" checked></label>
     <label>Reduced gore <input id="gore" type="checkbox"></label>
+    <label>Show the timer <input id="showTimer" type="checkbox" checked></label>
+    <label>Show FPS <input id="showFps" type="checkbox"></label>
     <label>Hide the display <input id="bareHud" type="checkbox"><small>Health, stamina, weapons and ammunition</small></label>
     <label>Hardcore <input id="hardcore" type="checkbox"><small>A far tougher High Priest</small></label>
     <button id="defaults" class="quiet">Reset settings to default</button>
     <div><label>For testing, start at <select id="stage" title="Not counted on the leaderboard"></select></label><button id="go" class="quiet" disabled>Go</button></div>
   </section>
-</div></div>
+</div><dl id="splits" role="tooltip" hidden></dl></div>
 <form id="who" class="page" hidden><div>
   <h1><label for="firstName">What is your name?</label></h1>
+  <p id="lostName" hidden>Somebody else has the name you had. Your best run is kept under the new one.</p>
   <p>Everyone can see it on the leaderboard. You can change it in Settings.</p>
   <input id="firstName" maxlength="20" required pattern=".*[\p{L}\p{N}].*" title="At least one letter or number" autocomplete="nickname" spellcheck="false">
   <div class="row"><button>Go in</button><button type="button" id="nameless" class="quiet">Back</button></div>

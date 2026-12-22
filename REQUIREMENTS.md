@@ -214,13 +214,13 @@ Seven stages, mostly linear, with the nave as a hub. The sealed sanctum door is 
 | UI-1 | Must | Main menu, pause menu, settings, death screen and ending with credits. The main menu stands before the nave by torchlight; each time the torches sink, a hooded figure is standing nearer. It works with mouse or keyboard. |
 | UI-2 | Must | Holding Ctrl to crouch must not set off browser shortcuts. The game runs in full screen, where Chrome and Edge let it keep Ctrl+W. Browsers without this ask before closing the tab, and C also crouches. |
 | UI-3 | Must | The game starts with a click, which browsers require for sound and mouse capture. Losing mouse capture or switching tabs pauses the game. |
-| UI-4 | Must | Settings: mouse sensitivity, raw mouse (on at first), field of view, brightness, volume, graphics quality, reduced gore, view bobbing, hardcore mode and the player's name. One button puts everything but the name back to its default. |
+| UI-4 | Must | Settings: mouse sensitivity, raw mouse (on at first), field of view, brightness, volume, graphics quality, reduced gore, view bobbing, the run's timer (shown at first) and the FPS counter (hidden at first), hardcore mode and the player's name. One button puts everything but the name back to its default. |
 | UI-5 | Must | Accessibility: subtitles with speaker or sound direction, controls that can be reassigned, and switches for camera shake and flashing. |
 | UI-7 | Must | A list on the right of the screen shows the full silhouette of each weapon found, its key and its ammunition, which one is in hand, and the bandages and lantern. It can be switched off with the rest of the display. |
 | UI-8 | Must | Playable by touch on a phone held sideways. The left thumb walks, the right thumb looks and presses buttons for attack, block or aim, dash, jump, shove, crouch, reload and use, and weapons, bandages and the lantern are tapped at the top. All hints name the buttons instead of keys. Revolver bullets that pass within 15 cm still hit. The picture is drawn smaller on phones that cannot keep up. |
 | UI-6 | Must | A content warning for graphic violence and flashing lights appears before the menu. |
-| UI-9 | Must | Nobody goes in without a name of 1-20 characters, asked for before the first game. The page says that everyone can see it. |
-| UI-10 | Must | A leaderboard in the menu shows everyone's best run: the furthest stage reached or the escape, then the time it took, and the deaths. Time stops while paused. Only games begun in the Cells count. It shows the first 100, and the player's own row wherever it is. |
+| UI-9 | Must | Nobody goes in without a name of 1-20 characters, asked for before the first game. The page says that everyone can see it. No two players can have the same name, whatever its capitals and spaces: a taken one is refused, and whoever loses theirs is asked for another and keeps their best run. |
+| UI-10 | Must | A leaderboard in the menu shows everyone's best run: the furthest stage reached or the escape, then the time it took, and the deaths. Pointing at a time, or tapping it, shows how long each stage took and the day the run was recorded. Time stops while paused. Only games begun in the Cells count. It shows the first 100, and the player's own row wherever it is. |
 
 ## 8. Technical
 
@@ -230,7 +230,7 @@ Seven stages, mostly linear, with the nave as a hub. The sealed sanctum door is 
 | TE-2 | Must | At 1080p: 60 fps on a GTX 1060-class graphics card, and 30 fps on integrated laptop graphics at low quality. On phones the picture adapts between 270 and 600 lines to stay near 60 fps, and the lantern's shadows are renewed at every third frame. |
 | TE-8 | Must | Slow frames never turn the view by themselves: false jumps the browser reports as mouse movement are ignored, and so is whatever the mouse did while the picture stood still for over a quarter of a second. Enemies and effects are prepared for drawing before the menu opens, so the first one does not freeze the game. |
 | TE-3 | Must | Loads at most 30 MB before play starts and 100 MB in total. Later stages load in the background. |
-| TE-4 | Must | No account. Saves and settings stay in the browser. The game plays without a server; only the leaderboard needs one, which keeps names and best runs and nothing else. A run that could not be sent is sent at the next visit. A missing or damaged save starts a new game instead of crashing. |
+| TE-4 | Must | No account. Saves and settings stay in the browser. The game plays without a server; only the leaderboard needs one, which keeps names, best runs with their stage times, the day of each, and nothing else. A run that could not be sent is sent at the next visit. A missing or damaged save starts a new game instead of crashing. |
 | TE-5 | Must | Weapon, enemy and pickup numbers live in one data file, so balance can change without touching game logic. |
 | TE-6 | Must | Combat rules (damage, stamina, severing, ammunition) have automated tests that run without graphics. |
 | TE-7 | Should | At most 2 lights cast moving shadows at once. |

@@ -26,7 +26,7 @@ test('the leaderboard ranks, renames, keeps and never gives ids away', async () 
     const rows = await (await post(url, player(1, { stage: 3, seconds: 500, name: ' New \u202e name ' }))).json();
     assert.deepEqual(rows.map((r: { name: string; you: boolean }) => [r.name, r.you]), [['P3', false], ['P2', false], ['New name', true]]);
     assert.ok(!JSON.stringify(rows).includes(player(1).id));
-    for (const bad of [{ id: 'x' }, { name: '' }, { name: '\u200b' }, { name: 5 }, { stage: 8 }, { stage: 1.5 }, { seconds: -1 }, { deaths: null }]) assert.equal((await post(url, player(4, bad))).status, 400);
+    for (const bad of [{ id: 'x' }, { name: '' }, { name: '\u200b' }, { name: 5 }, { stage: 8 }, { stage: 1.5 }, { seconds: -1 }, { deaths: null }, { stage: 2, seconds: 9, at: [9] }, { stage: 2, seconds: 9, at: [5, 4] }, { stage: 2, seconds: 9, at: [5, 10] }, { stage: 1, seconds: 9, at: 'x' }]) assert.equal((await post(url, player(4, bad))).status, 400);
     assert.equal((await post(url, player(4), 'text/plain')).status, 405);
     await assert.rejects(post(url, player(4, { name: 'x'.repeat(5000) })));
   });
@@ -34,6 +34,37 @@ test('the leaderboard ranks, renames, keeps and never gives ids away', async () 
   writeFileSync(file, '{');
   await serve(scores(file), async (url) => assert.deepEqual(await (await fetch(url)).json(), []));
   assert.equal([...cleanName('e' + '\u0301'.repeat(30))].length, 3);
+});
+
+test('a run keeps its section times and the day it was made', async () => {
+  const file = join(folder(), 'scores.json');
+  writeFileSync(file, JSON.stringify([player(1, { stage: 1, seconds: 50 })])); // from before either was kept
+  const post = async (url: string, body: unknown) => (await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()).find((r: { you: boolean }) => r.you);
+  await serve(scores(file), async (url) => {
+    assert.equal((await post(url, player(1, { stage: 1, seconds: 50 }))).when, undefined);
+    const made = await post(url, player(1, { stage: 2, seconds: 90, at: [40, 90], when: 5 }));
+    assert.deepEqual(made.at, [40, 90]);
+    assert.ok(Math.abs(made.when - Date.now()) < 5000);
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal((await post(url, player(1, { stage: 2, seconds: 90, at: [40, 90], name: 'Other' }))).when, made.when);
+    assert.ok((await post(url, player(1, { stage: 2, seconds: 80, at: [40, 80] }))).when > made.when);
+  });
+});
+
+test('no two players have the same name', async () => {
+  const file = join(folder(), 'scores.json');
+  writeFileSync(file, JSON.stringify([1, 2, 3].map((n) => player(n, { name: 'Ann' })))); // from when they could
+  const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const names = async (url: string) => (await (await fetch(url)).json()).map((r: { name: string }) => r.name);
+  await serve(scores(file), async (url) => {
+    assert.deepEqual(await names(url), ['Ann', 'Ann 2', 'Ann 3']);
+    for (const same of ['Ann', 'ANN', 'a nn', '\uff21nn', 'ann2']) assert.equal((await post(url, player(4, { name: same }))).status, 409, same);
+    assert.equal((await post(url, player(2, { name: 'Ann' }))).status, 409);
+    assert.equal((await post(url, player(1, { name: 'ANN' }))).status, 200); // one's own
+    assert.equal((await post(url, player(1, { name: 'Bea' }))).status, 200);
+    assert.equal((await post(url, player(4, { name: 'Ann' }))).status, 200); // given up, so free again
+    assert.deepEqual(await names(url), ['Bea', 'Ann 2', 'Ann 3', 'Ann']);
+  });
 });
 
 test('only the game is served', async () => {
