@@ -1,0 +1,51 @@
+export const keys = new Set<string>();
+export const mouse = { dx: 0, dy: 0, left: false, right: false, wheel: 0 };
+export const stick = { x: 0, y: 0 }; // the left thumb, to the right and ahead, 1 at most
+/** Keys and buttons that went down or up since the last frame. */
+export const pressed = new Set<string>();
+export const released = new Set<string>();
+
+export function release(): void {
+  keys.clear(); pressed.clear(); released.clear();
+  mouse.left = mouse.right = false;
+  mouse.dx = mouse.dy = mouse.wheel = stick.x = stick.y = 0;
+}
+
+/** A key, or 'left' and 'right' for the mouse buttons. */
+export function press(key: string): void {
+  if (key === 'left' || key === 'right') mouse[key] = true; else keys.add(key);
+  pressed.add(key);
+}
+export function lift(key: string): void {
+  if (key === 'left' || key === 'right') { if (mouse[key]) released.add(key); mouse[key] = false; } else if (keys.delete(key)) released.add(key);
+}
+
+export function endFrame(): void {
+  pressed.clear(); released.clear();
+  mouse.dx = mouse.dy = mouse.wheel = 0;
+}
+
+export function listen(active: () => boolean): void {
+  addEventListener('keydown', (e) => {
+    if (!active()) return;
+    if (e.ctrlKey || ['Space', 'Tab'].includes(e.code)) e.preventDefault(); // Ctrl is held to crouch: no saving, finding or reloading the page meanwhile
+    if (!e.repeat) press(e.code);
+  });
+  addEventListener('keyup', (e) => lift(e.code));
+  const byMouse = () => active() && !document.body.classList.contains('touch'); // browsers follow a tap with a false click
+  addEventListener('mousemove', (e) => { if (byMouse()) { mouse.dx += e.movementX; mouse.dy += e.movementY; } });
+  addEventListener('mousedown', (e) => {
+    if (!byMouse()) return;
+    if (e.button === 0) press('left');
+    if (e.button === 2) press('right');
+  });
+  addEventListener('mouseup', (e) => {
+    if (!byMouse()) return;
+    if (e.button === 0) lift('left');
+    if (e.button === 2) lift('right');
+  });
+  addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('wheel', (e) => { if (active()) { e.preventDefault(); mouse.wheel += Math.sign(e.deltaY); } }, { passive: false }); // or Ctrl would zoom the page
+  addEventListener('beforeunload', (e) => { if (keys.has('ControlLeft')) e.preventDefault(); }); // Ctrl+W: ask before closing
+  addEventListener('blur', release);
+}

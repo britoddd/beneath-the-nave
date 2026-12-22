@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Beneath the Nave</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #d8cfbf; font: 16px/1.5 Georgia, serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  #hud, #hurt { position: fixed; inset: 0; pointer-events: none; }
+  #hurt { box-shadow: inset 0 0 180px 60px #6d0808; opacity: 0; will-change: opacity; } .touch #hurt { box-shadow: inset 0 0 90px 30px #6d0808; }
+  #dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #d8cfbf; opacity: .55; }
+  #hit { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; opacity: 0; fill: none; stroke: #f4ecdc; stroke-width: 2; filter: drop-shadow(0 0 1px #000); }
+  #hit.kill { stroke: #ff4a3d; stroke-width: 3; transform: scale(1.5); }
+  #bars { position: absolute; left: 28px; bottom: 28px; width: 180px; }
+  #bars div { height: 5px; margin-top: 7px; background: #0009; }
+  #bars i { display: block; height: 100%; width: 100%; background: #8f1d1d; }
+  #stamina i { background: #a8976f; }
+  #ammo { position: absolute; right: 28px; bottom: 20px; font-size: 30px; line-height: 1; font-variant-numeric: lining-nums tabular-nums; text-shadow: 0 1px 4px #000; }
+  #ammo span { font-size: 18px; opacity: .75; }
+  #ammo.empty b { color: #e0685c; }
+  #ammo b { font-weight: normal; }
+  #hotbar { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; width: 172px; font-size: 16px; font-variant-numeric: lining-nums tabular-nums; }
+  #hotbar div { display: grid; grid-template-columns: 16px 1fr 24px; align-items: center; height: 56px; padding: 0 9px; background: #0009; border-right: 3px solid transparent; opacity: .8; transition: opacity .15s, transform .15s; }
+  #hotbar div.small { height: 28px; }
+  #hotbar div.none { opacity: .4; } #hotbar .none i { visibility: hidden; }
+  #hotbar div.held { opacity: 1; background: #1d150ccc; border-color: #d9a441; transform: translateX(-10px); }
+  #hotbar i { font-style: normal; font-size: 12px; text-align: center; color: #cbbd9c; } #hotbar .small i { font-size: 14px; } #hotbar span { text-align: right; }
+  #hotbar canvas { display: block; position: static; width: 108px; height: 36px; margin: 0 auto -1px; image-rendering: auto; }
+  #hotbar b { font-weight: normal; color: #a8976f; } #hotbar .held b { color: #f4ecdc; }
+  #hotbar .out span { color: #e0685c; }
+  #message { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; text-shadow: 0 1px 4px #000; }
+  #prompt { position: absolute; left: 0; right: 0; top: 58%; text-align: center; text-shadow: 0 1px 4px #000; }
+  #objective { position: absolute; left: 28px; top: 24px; max-width: 340px; text-shadow: 0 1px 4px #000; }
+  /* a moment held still to teach something */
+  body > canvas { transition: filter .2s; } body.frozen > canvas { filter: grayscale(.75) brightness(.7); }
+  #lesson { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; width: max-content; max-width: min(560px, calc(100vw - 48px)); box-sizing: border-box; padding: 18px 28px 18px 24px; background: #0c0906ee; border-top: 2px solid #d9a441; font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+  #lesson svg { flex: none; width: 46px; height: 68px; fill: none; stroke: #d8cfbf; stroke-width: 2.5; }
+  #lesson.left .l, #lesson.right .r { fill: #d9a441; stroke: #d9a441; }
+  .frozen #message, .frozen #prompt { visibility: hidden; }
+  #lesson b { display: block; font-size: 25px; line-height: 1.25; font-weight: normal; color: #fff3d6; }
+  .page { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; overflow: auto; background: #050403e6; }
+  .page[id=end], .page[id=letter] { background: #000; }
+  .sheet { box-sizing: border-box; max-width: 460px; padding: 28px 34px; background: #b9ab87; color: #1d1610; white-space: pre-line; }
+  .sheet h2 { margin: 0 0 12px; font-size: 20px; font-weight: normal; }
+  #letter > div { display: grid; grid-template-columns: minmax(0, 460px) 230px; gap: 28px; align-items: start; }
+  #letter svg { width: 100%; display: block; transform: rotate(2deg); }
+  @media (max-width: 800px) { #letter > div { grid-template-columns: minmax(0, 460px); } #letter svg { max-width: 230px; } }
+  #dead { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 28px; background: #1a0202b0; }
+  #dead small { display: block; font-size: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+  button.quiet { color: #d8cfbf; background: #2b241c; }
+  #fps { position: absolute; right: 16px; top: 12px; font: 12px monospace; opacity: .6; }
+  h1 { font-weight: normal; font-size: 34px; margin: 0 0 4px; }
+  #menu, .page { font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+  #menu { position: fixed; inset: 0; overflow: auto; background: linear-gradient(90deg, #050403f0, #050403b0 32%, #05040300 66%), linear-gradient(0deg, #050403d0, #05040300 34%); }
+  #menu.paused { background: #050403d9; }
+  #menu > div { box-sizing: border-box; min-height: 100%; padding: clamp(24px, 7vh, 72px) clamp(24px, 6.5vw, 112px); display: grid; grid-template: auto 1fr auto / minmax(0, 400px) minmax(0, 520px); gap: clamp(20px, 5vh, 48px) clamp(32px, 8vw, 140px); }
+  #menu h1 { margin: 0; } #menu h1 svg { display: block; width: 100%; max-height: 44vh; overflow: visible; }
+  #menu.paused h1 { font-size: 44px; line-height: 1.1; }
+  #menu:not(.paused) .paused, #menu.paused .title { display: none; }
+  #menu nav { grid-area: 2 / 1; display: grid; align-content: start; justify-items: start; gap: 2px; }
+  #menu nav button { display: flex; align-items: center; gap: 14px; padding: 5px 0; font-size: 25px; line-height: 1.3; color: #c4b697; background: none; text-align: left; text-shadow: 0 1px 8px #000; transition: color .15s; }
+  #menu nav button:is(:focus, [aria-expanded=true]) { color: #fff3d6; outline: none; }
+  #menu nav small { font-size: 16px; color: #b7a67f; }
+  /* the two rings close on each other beside the chosen line */
+  #menu nav button::before, #menu nav button::after { content: ""; order: 1; box-sizing: border-box; width: 17px; height: 17px; border: 2.5px solid #d9a441; border-radius: 50%; opacity: 0; transition: opacity .2s, transform .35s cubic-bezier(.2, .8, .2, 1); }
+  #menu nav button::before { transform: translateX(-8px); } #menu nav button::after { margin-left: -20px; transform: translateX(8px); }
+  #menu nav button:is(:focus, [aria-expanded=true])::before, #menu nav button:is(:focus, [aria-expanded=true])::after { opacity: 1; transform: none; }
+  #menuText { grid-area: 3 / 1; align-self: end; margin: 0; max-width: 46ch; color: #b7a67f; }
+  #menu.paused #menuText { color: #d8cfbf; }
+  .panel { grid-area: 1 / 2 / 4 / 3; align-self: center; padding: 24px 30px 26px; background: #0c0906ee; border-top: 2px solid #8a6a2c; }
+  .panel h2 { margin: 0 0 14px; font-size: 25px; font-weight: normal; color: #fff3d6; }
+  .panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 5px 22px; margin: 0; }
+  .panel dt { color: #c0a86e; } .panel dd { margin: 0; }
+  .panel label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 20px; min-height: 32px; margin: 0; padding: 5px 0; }
+  .panel label small { grid-column: 1; font-size: 14px; color: #b7a67f; }
+  .panel input { accent-color: #d9a441; } .panel [type=checkbox] { width: 19px; height: 19px; margin: 0; } .panel [type=range] { width: 170px; }
+  .panel div { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 14px; border-top: 1px solid #3a2d1a; }
+  .panel div label { display: contents; } .panel select { flex: 1; min-width: 0; color: #d8cfbf; background: #1d1710; border: 1px solid #5a4727; padding: 8px; } .panel div button { padding: 7px 22px; }
+  @media (min-width: 1600px) and (min-height: 860px) { #menu > div { zoom: 1.35; } }
+  @media (min-width: 2400px) and (min-height: 1250px) { #menu > div { zoom: 1.8; } }
+  @media (max-width: 860px) { #menu > div { grid-template: auto auto auto auto / minmax(0, 560px); align-content: start; } #menu h1 svg { max-width: 440px; } .panel { grid-area: 3 / 1; } #menuText { grid-area: 4 / 1; } #menu { background: linear-gradient(#050403c0, #05040390); } }
+  @media (max-width: 460px) { .panel { padding: 20px 18px; } .panel dl { grid-template-columns: 1fr; gap: 0; } .panel dd { margin-bottom: 8px; } }
+  @media (prefers-reduced-motion: reduce) { #menu * { transition: none !important; } }
+  button { font: inherit; font-size: 18px; color: #0b0907; background: #c9b98f; border: 0; padding: 10px 26px; cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  select { font: inherit; padding: 3px 6px; }
+  /* thumbs */
+  #touch, #turn { display: none; } body:not(.touch) .thumbs, .touch .keys, .touch [data-worded] { display: none !important; }
+  .touch :is(canvas, #hud, #note) { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .touch #hud { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .touch #touch { display: block; position: absolute; inset: 0; }
+  #touch button { position: absolute; width: var(--s); height: var(--s); padding: 0; border-radius: 50%; font-size: 14px; color: #f4ecdc; background: #1d150c99; box-shadow: inset 0 0 0 2px #cbbd9c80; text-shadow: 0 1px 3px #000; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  #touch button:active, #touch.low [data-key=ControlLeft], #touch.aimed [data-key=right] { background: #6b4c1ccc; box-shadow: inset 0 0 0 2px #d9a441; }
+  #touch [data-key=left] { --s: 86px; right: 18px; bottom: 54px; font-size: 17px; }
+  #touch [data-key=right] { --s: 66px; right: 112px; bottom: 26px; }
+  #touch [data-key=ShiftLeft] { --s: 60px; right: 112px; bottom: 102px; }
+  #touch [data-key=Space] { --s: 54px; right: 34px; bottom: 150px; }
+  #touch [data-key=KeyF] { --s: 52px; right: 98px; bottom: 172px; }
+  #touch [data-key=ControlLeft] { --s: 54px; right: 188px; bottom: 18px; }
+  #touch [data-key=KeyR] { --s: 54px; right: 182px; bottom: 82px; }
+  #touch [data-key=KeyE] { --s: 62px; right: 170px; bottom: 146px; color: #0b0907; background: #d9a441; text-shadow: none; font-size: 17px; }
+  #touch [data-key=pause] { --s: 44px; right: 12px; top: 10px; }
+  #touch [data-key=pause]::before { content: ""; display: block; width: 5px; height: 16px; margin: auto; border: solid #f4ecdc; border-width: 0 5px; }
+  #touch:not(.gun) [data-key=KeyR], #touch:not(.usable) [data-key=KeyE], #touch.gun .melee, #touch:not(.gun) .ranged { display: none; }
+  #stick { position: absolute; left: 92px; bottom: -14px; width: 100px; height: 100px; margin: -50px; border-radius: 50%; box-shadow: inset 0 0 0 2px #cbbd9c55; opacity: .7; }
+  #stick:not(.on) { bottom: 88px; margin-bottom: -50px; } #stick.on { position: fixed; opacity: 1; }
+  #stick i { display: block; width: 44px; height: 44px; margin: 28px; border-radius: 50%; background: #cbbd9c80; }
+  .frozen #touch button { opacity: .25; } .frozen #lesson.left ~ #touch [data-key=left], .frozen #lesson.right ~ #touch [data-key=right] { opacity: 1; background: #d9a441; color: #0b0907; text-shadow: none; }
+  .touch #bars { left: 16px; bottom: auto; top: 10px; width: 108px; } .touch.frozen #objective { visibility: hidden; }
+  .touch #objective { left: 16px; top: 44px; max-width: 230px; font-size: 14px; line-height: 1.35; }
+  .touch #fps { display: none; }
+  .touch #hotbar { left: 50%; right: auto; top: 6px; transform: translateX(-50%); grid-auto-flow: column; gap: 5px; width: auto; }
+  .touch #hotbar div, .touch #hotbar div.small { pointer-events: auto; touch-action: none; position: relative; grid-template-columns: 1fr; box-sizing: border-box; width: 62px; height: 44px; padding: 0 3px; border-right: 0; border-bottom: 3px solid transparent; transform: none; }
+  .touch #hotbar div.held { border-color: #d9a441; } .touch #hotbar b { display: none; } .touch #hotbar i { font-size: 0; }
+  .touch #hotbar .small i { font-size: 12px; margin-bottom: 14px; } .touch #hotbar canvas { width: 54px; height: 18px; margin-top: -12px; }
+  .touch #hotbar span { position: absolute; right: 5px; bottom: 0; font-size: 12px; }
+  .touch #ammo { right: auto; left: 50%; bottom: 12px; transform: translateX(-50%); font-size: 24px; }
+  .touch :is(#message, #prompt) { left: 24%; right: 30%; font-size: 15px; line-height: 1.35; } .touch #message { bottom: 15%; }
+  .touch #lesson { top: 62px; bottom: auto; padding: 10px 18px; gap: 14px; max-width: 400px; font-size: 14px; } .touch #lesson svg { display: none; } .touch #lesson b { font-size: 19px; }
+  @media (orientation: portrait) and (max-width: 600px) { .touch #turn { display: grid; position: fixed; inset: 0; place-content: center; padding: 32px; text-align: center; font-size: 22px; background: #050403; } }
+  @media (max-height: 480px) { #menu > div { padding-block: 18px; gap: 14px clamp(24px, 6vw, 80px); grid-template: auto 1fr auto / minmax(0, 300px) minmax(0, 480px); } #menu h1 svg { width: auto; height: 34vh; max-width: 100%; } #menu nav button { font-size: 21px; padding: 4px 0; } .panel { grid-area: 1 / 2 / 4 / 3; align-self: start; padding: 14px 20px 16px; font-size: 15px; line-height: 1.35; } .panel h2 { margin-bottom: 8px; font-size: 21px; } .panel dl { grid-template-columns: minmax(0, 104px) 1fr; gap: 6px 16px; } .panel dd { margin: 0; } #menuText { grid-area: 3 / 1; font-size: 14px; } #letter > div { grid-template-columns: minmax(0, 460px) 190px; } .sheet { padding: 18px 24px; } #menu.paused h1 { font-size: 32px; } .page { place-content: safe center; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="hurt"></div>
+<div id="hud">
+  <div id="dot"></div>
+  <svg id="hit" viewBox="-13 -13 26 26"><path d="M-11-11-5-5M11-11 5-5M-11 11-5 5M11 11 5 5"/></svg>
+  <div id="bars"><div id="health"><i></i></div><div id="stamina"><i></i></div></div>
+  <div id="hotbar"></div>
+  <div id="ammo"><b></b> <span></span></div>
+  <div id="prompt"></div>
+  <div id="objective" role="status" hidden></div>
+  <div id="message" role="status"></div>
+  <div id="lesson" role="status" hidden>
+    <svg viewBox="0 0 46 68" aria-hidden="true"><path class="l" d="M21 3Q3 4 3 24V27H21z"/><path class="r" d="M25 3Q43 4 43 24V27H25z"/><path d="M3 31V44Q3 65 23 65T43 44V31z"/></svg>
+    <div><b></b><span></span></div>
+  </div>
+  <div id="dead" hidden><div>You died<small data-worded>E: try again from the start of this part</small></div></div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <button data-key="left">Attack</button>
+    <button data-key="right"><span class="melee">Block</span><span class="ranged">Aim</span></button>
+    <button data-key="ShiftLeft">Dash</button>
+    <button data-key="Space">Jump</button>
+    <button data-key="KeyF">Shove</button>
+    <button data-key="ControlLeft">Crouch</button>
+    <button data-key="KeyR">Reload</button>
+    <button data-key="KeyE">Use</button>
+    <button data-key="pause" aria-label="Pause"></button>
+  </div>
+  <div id="turn">Turn your phone sideways to play</div>
+  <div id="fps"></div>
+</div>
+<div id="note" class="page" hidden><div class="sheet"><h2 id="noteTitle"></h2><div id="noteText"></div><p data-worded>E: put it back</p></div></div>
+<div id="menu"><div>
+  <h1 class="title"><svg viewBox="0 0 636 350" role="img" aria-label="Beneath the Nave">
+    <defs>
+      <!-- the letters are built from the temple's pointed arches, 100 high; only seven are needed -->
+      <g id="B"><path d="M6 0V100M6 5H22Q42 9 42 27T22 47H6M22 47Q48 52 48 73T22 95H6"/></g>
+      <g id="E"><path d="M46 8Q6 6 6 50T46 92M8 49H38"/></g>
+      <clipPath id="line"><path d="M0 0H60V100H0z"/></clipPath>
+      <g id="N"><path clip-path="url(#line)" d="M6 100V0M46 100V0M2 -10L50 110"/></g>
+      <g id="A"><path d="M6 100V46Q7 20 28 4Q49 20 50 46V100M6 64H50"/></g>
+      <g id="T"><path d="M3 19V5H47V19M25 5V100"/></g>
+      <g id="H"><path d="M6 0V100M50 0V100M6 62Q14 48 28 41Q42 48 50 62"/></g>
+      <g id="V"><path d="M6 0V54Q7 80 28 96Q49 80 50 54V0"/></g>
+      <linearGradient id="fall" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop stop-color="#f7dfa9"/><stop offset=".45" stop-color="#d39a47"/><stop offset="1" stop-color="#5e2413"/></linearGradient>
+      <linearGradient id="near" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop stop-color="#fff0cb"/><stop offset="1" stop-color="#e2b566"/></linearGradient>
+    </defs>
+    <g fill="none" stroke="url(#near)" stroke-width="11" stroke-linejoin="miter" stroke-miterlimit="8">
+      <g transform="scale(.876)"><use href="#B"/><use href="#E" x="67"/><use href="#N" x="133"/><use href="#E" x="205"/><use href="#A" x="271"/><use href="#T" x="345"/><use href="#H" x="413"/><use href="#T" x="534"/><use href="#H" x="602"/><use href="#E" x="676"/></g>
+    </g>
+    <g fill="none" stroke="url(#fall)" stroke-width="10" stroke-linejoin="miter" stroke-miterlimit="8" transform="translate(-1 118) scale(2.28)"><use href="#N"/><use href="#A" x="73"/><use href="#V" x="149"/><use href="#E" x="228"/></g>
+  </svg></h1>
+  <h1 class="paused">Paused</h1>
+  <nav aria-label="Main menu">
+    <button id="resume" hidden disabled>Continue</button>
+    <button id="new" disabled>New game</button>
+    <button id="retry" hidden>Restart this part</button>
+    <button data-panel="controls" aria-expanded="false">Controls</button>
+    <button data-panel="settings" aria-expanded="false">Settings</button>
+  </nav>
+  <p id="menuText" role="status">Loading…</p>
+  <section id="controls" class="panel" aria-label="Controls" hidden>
+    <h2>Controls</h2>
+    <dl class="thumbs">
+      <dt>Walk</dt><dd>Left thumb, anywhere on the left</dd>
+      <dt>Look</dt><dd>Right thumb. It works from the buttons too</dd>
+      <dt>Attack</dt><dd>Hold until the axe is fully drawn, then let go for a heavy blow</dd>
+      <dt>Block</dt><dd>Tap just before a hit lands to parry, or hold</dd>
+      <dt>Aim</dt><dd>With a gun: tap to raise it, tap again to lower it</dd>
+      <dt>Dash, then run</dt><dd>Tap Dash. Walking forward, you run until the left thumb lets go</dd>
+      <dt>Weapons, bandage, lantern</dt><dd>Tap them at the top</dd>
+      <dt>What to do next</dt><dd>Pause</dd>
+      <dt class="iphone">Full screen</dt><dd class="iphone">Share, then Add to Home Screen. Open the game from there</dd>
+    </dl>
+    <dl class="keys">
+      <dt>Move / look</dt><dd>WASD / mouse</dd>
+      <dt>Attack</dt><dd>Left mouse. Hold until the axe is fully drawn, then release for a heavy blow</dd>
+      <dt>Block or aim</dt><dd>Right mouse. Block just before a hit lands to parry</dd>
+      <dt>Dash, then run</dt><dd>Shift with a direction. Keep holding to run forward</dd>
+      <dt>Jump / crouch</dt><dd>Space / Ctrl (or C)</dd>
+      <dt>Shove</dt><dd>F</dd>
+      <dt>Use, take, read, finish</dt><dd>E, when prompted</dd>
+      <dt>Reload</dt><dd>R. Hold to check the weapon</dd>
+      <dt>Bandage / lantern</dt><dd>Q / L</dd>
+      <dt>Knife, axe, revolver, shotgun</dt><dd>1, 2, 3, 4 or mouse wheel</dd>
+      <dt>What to do next</dt><dd>Tab</dd>
+      <dt>Pause</dt><dd>Esc</dd>
+    </dl>
+  </section>
+  <section id="settings" class="panel" aria-label="Settings" hidden>
+    <h2>Settings</h2>
+    <label>Look sensitivity <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1"></label>
+    <label>View bobbing <input id="bobbing" type="checkbox" checked></label>
+    <label>Reduced gore <input id="gore" type="checkbox"></label>
+    <label>Hide the display <input id="bareHud" type="checkbox"><small>Health, stamina, weapons and ammunition</small></label>
+    <label>Hardcore <input id="hardcore" type="checkbox"><small>A far tougher High Priest</small></label>
+    <div><label>For testing, start at <select id="stage"></select></label><button id="go" class="quiet" disabled>Go</button></div>
+  </section>
+</div></div>
+<div id="letter" class="page" hidden><div>
+  <div><div class="sheet" id="letterText"></div><div class="row"><button id="begin">Go to the temple</button><button id="back" class="quiet">Back</button></div></div>
+  <svg viewBox="0 0 230 290" role="img" aria-label="An old photograph of two people side by side. Each wears the same broad gold ring on the right hand.">
+    <rect width="230" height="290" fill="#cbbf9f"/><rect x="14" y="14" width="202" height="226" fill="#5e5038"/><path d="M14 175q100-26 202 0v65H14z" fill="#4a3e2b"/>
+    <g fill="#a28d67"><ellipse cx="78" cy="84" rx="21" ry="26"/><ellipse cx="152" cy="80" rx="21" ry="26"/></g>
+    <g fill="#2d2519"><path d="M55 82q0-32 23-32t23 32q-8-16-23-16t-23 16zM129 78q0-32 23-32t23 32q-8-16-23-16t-23 16z"/><path d="M34 240q0-124 44-124t44 124z"/><path d="M108 240q0-128 44-128t46 128z" fill="#3a2f20"/></g>
+    <g fill="#b09a72"><path d="M70 178q-4-20 8-22t15 8l2 26q-18 6-25-12zM144 176q-4-20 8-22t15 8l2 26q-18 6-25-12z"/></g>
+    <g fill="none" stroke="#e8b23c" stroke-width="5"><path d="M72 176l20-3M146 174l20-3"/></g>
+    <text x="115" y="268" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="15" fill="#33291b">Ellis and you, with the rings</text>
+  </svg>
+</div></div>
+<div id="end" class="page" hidden><div>
+  <h1>Beneath the Nave</h1>
+  <p>It needed somebody who would not lie down.</p>
+  <p>Models by Quaternius and Pichuliru, from poly.pizza (CC0).<br>Built with Three.js.</p>
+  <button id="again">Main menu</button>
+</div></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
