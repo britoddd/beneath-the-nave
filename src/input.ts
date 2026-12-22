@@ -1,3 +1,5 @@
+import { flung } from './rules.ts';
+
 export const keys = new Set<string>();
 export const mouse = { dx: 0, dy: 0, left: false, right: false, wheel: 0 };
 export const stick = { x: 0, y: 0 }; // the left thumb, to the right and ahead, 1 at most
@@ -25,7 +27,8 @@ export function endFrame(): void {
   mouse.dx = mouse.dy = mouse.wheel = 0;
 }
 
-export function listen(active: () => boolean): void {
+export function listen(active: () => boolean, sensitivity: () => number): void {
+  let moved = 0;
   addEventListener('keydown', (e) => {
     if (!active()) return;
     if (e.ctrlKey || ['Space', 'Tab'].includes(e.code)) e.preventDefault(); // Ctrl is held to crouch: no saving, finding or reloading the page meanwhile
@@ -33,7 +36,11 @@ export function listen(active: () => boolean): void {
   });
   addEventListener('keyup', (e) => lift(e.code));
   const byMouse = () => active() && !document.body.classList.contains('touch'); // browsers follow a tap with a false click
-  addEventListener('mousemove', (e) => { if (byMouse()) { mouse.dx += e.movementX; mouse.dy += e.movementY; } });
+  addEventListener('mousemove', (e) => {
+    const since = e.timeStamp - moved;
+    moved = e.timeStamp;
+    if (byMouse() && !flung(e.movementX, e.movementY, since, sensitivity())) { mouse.dx += e.movementX; mouse.dy += e.movementY; }
+  });
   addEventListener('mousedown', (e) => {
     if (!byMouse()) return;
     if (e.button === 0) press('left');

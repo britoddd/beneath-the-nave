@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Changed, Priest, spawn } from './brains.ts';
-import { AXE, BANDAGE, BLOCK, COLLAPSE, HARDCORE, HEARTS, KNIFE, PELLETS, PICKUPS, REVOLVER, RIPOSTE, SENSES, SHOTGUN, SHOVE, type Kind } from './data.ts';
+import { AXE, BANDAGE, BLOCK, COLLAPSE, HARDCORE, HEARTS, KNIFE, PELLETS, PICKUPS, REVOLVER, RIPOSTE, SENSES, SHOTGUN, SHOVE, ENEMIES, type Kind } from './data.ts';
 import { flatTo, type Aim, type Arena, type Enemy, type Hit } from './enemy.ts';
 import { Collapse, Dawn, Hearts, Hold } from './finale.ts';
 import { FightLog } from './fightlog.ts';
 import { Gore } from './gore.ts';
 import { Hotbar } from './hotbar.ts';
-import { endFrame, keys, listen, pressed, release } from './input.ts';
+import { endFrame, keys, listen, mouse, pressed, release } from './input.ts';
 import { roomAt } from './layout.ts';
 import { asTime, leaderboard, myName, reached, rename } from './leaderboard.ts';
 import { Player } from './player.ts';
@@ -26,6 +26,7 @@ const buzz = (ms: number) => { if (touching()) navigator.vibrate?.(ms); };
 const bareHud = $<HTMLInputElement>('bareHud');
 const hardcore = $<HTMLInputElement>('hardcore');
 const bobbing = $<HTMLInputElement>('bobbing');
+const raw = $<HTMLInputElement>('raw');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -704,6 +705,7 @@ function step(real: number): void {
 function frame(now: number): void {
   const real = Math.min((now - last) / 1000, 1 / 20);
   frameClock += now - last;
+  if (now - last > 250) mouse.dx = mouse.dy = 0; // the picture stood still: nobody saw where they were turning
   last = now;
   if (playing && touching() && upright.matches) endFrame(); // asks to be turned sideways, see index.html
   else if (playing) step(real); else if (!running && !ended) title(real);
@@ -786,10 +788,12 @@ function play(from?: Save): void {
     document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => (screen.orientation as ScreenOrientation & { lock?(to: string): Promise<void> }).lock?.('landscape')).catch(() => {});
     return;
   }
-  renderer.domElement.requestPointerLock()?.catch?.(() => { $('letter').hidden = true; $('menuText').textContent = 'The browser refused to capture the mouse. Wait a second, then try again.'; });
+  const canvas = renderer.domElement, refused = () => { $('letter').hidden = true; $('menuText').textContent = 'The browser refused to capture the mouse. Wait a second, then try again.'; };
+  // straight from the mouse, where the system can: the pointer then never has to be put back in the middle (see flung)
+  canvas.requestPointerLock({ unadjustedMovement: raw.checked })?.catch?.((e: Error) => { if (e.name === 'NotSupportedError') canvas.requestPointerLock()?.catch?.(refused); else refused(); });
 }
 
-listen(() => playing);
+listen(() => playing, () => player.sensitivity);
 listenTouch(() => playing, () => reading || dead > 1, () => setPlaying(false));
 resize();
 if ('requestFullscreen' in document.documentElement) for (const e of document.querySelectorAll('.iphone')) e.remove();
@@ -863,7 +867,7 @@ player.sensitivity = +sens.value;
 sens.addEventListener('input', () => { player.sensitivity = +sens.value; try { localStorage.setItem(`${SLOT}-sens`, sens.value); } catch { /* as for the save */ } });
 $<HTMLInputElement>('gore').addEventListener('change', (e) => { gore.reduced = (e.target as HTMLInputElement).checked; });
 bareHud.addEventListener('change', () => { $('bars').hidden = bareHud.checked; $('hotbar').hidden = bareHud.checked && !touching(); if (bareHud.checked) $('ammo').hidden = true; });
-for (const box of [hardcore, bobbing]) { // remembered between visits
+for (const box of [hardcore, bobbing, raw]) { // remembered between visits
   try { box.checked = (localStorage.getItem(`${SLOT}-${box.id}`) ?? (box.checked ? 'on' : 'off')) === 'on'; } catch { /* as for the save */ }
   box.addEventListener('change', () => { player.bobbing = bobbing.checked; try { localStorage.setItem(`${SLOT}-${box.id}`, box.checked ? 'on' : 'off'); } catch { /* as for the save */ } });
 }
@@ -882,6 +886,10 @@ $('go').addEventListener('click', () => named(() => { taught.clear(); play(newSa
 player.load(save, STAGES[0].at);
 player.update(0, 0); // puts the empty hands out of the picture
 title(1);
+// Everything that will ever be drawn is prepared now, or the game would stand still at the first enemy, the first blood and each heart.
+const cast = (Object.keys(ENEMIES) as Kind[]).map((kind) => spawn(kind, models, scene, gore, new THREE.Vector3()));
+await renderer.compileAsync(scene, camera).catch(() => {}); // then each is prepared as it appears
+for (const e of cast) e.dispose();
 for (const id of ['resume', 'new', 'go']) $<HTMLButtonElement>(id).disabled = false;
 showMenu();
 renderer.setAnimationLoop(frame);

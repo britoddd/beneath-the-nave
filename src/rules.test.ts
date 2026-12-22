@@ -157,3 +157,9 @@ test('finishers need a staggered, badly hurt human', () => {
   assert.equal(R.canFinish(10, 100, false, false), false);
   assert.equal(R.canFinish(10, 150, true, true), false);
 });
+
+test('false jumps of the mouse are told from quick turns', () => {
+  for (const half of [683, 960, 1280]) for (const ms of [7, 16.7, 50, 100]) assert.ok(R.flung(half, 0, ms, 1) && R.flung(-half, 3, ms, 1), `${half} px in ${ms} ms`);
+  for (const ms of [16.7, 33, 50]) assert.ok(!R.flung(ms * 12, ms * 5, ms, 1)); // half a turn in an eighth of a second
+  assert.ok(!R.flung(1000, 0, 40, 0.4)); // a slower setting needs a longer way
+});

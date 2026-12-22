@@ -29,6 +29,15 @@ export class Pace {
   }
 }
 
+/**
+ * Whether the mouse claims to have moved faster than a hand turns anybody, about 2000 degrees a second. Browsers that put the hidden
+ * pointer back in the middle of the window sometimes report that jump as movement, above all when frames are slow.
+ */
+export function flung(dx: number, dy: number, ms: number, sensitivity: number): boolean {
+  const most = 16 * Math.min(40, Math.max(8, ms)) / Math.min(1, sensitivity);
+  return Math.abs(dx) > most || Math.abs(dy) > most * 0.6;
+}
+
 /** Any of them but the last one, so that nothing comes twice running. */
 export function another<T>(all: readonly T[], last: T): T { const others = all.filter((x) => x !== last); return others[Math.floor(Math.random() * others.length)]; }
 export type Attack = 'knife' | 'axeLight' | 'axeHeavy' | 'revolver' | 'shotgun';
