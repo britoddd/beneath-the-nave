@@ -766,7 +766,8 @@ function showMenu(): void {
   $('resume').hidden = !running && !slot;
   $('resume').replaceChildren('Continue');
   if (!running && slot) $('resume').append(Object.assign(document.createElement('small'), { textContent: STAGES[slot.stage].name + (slot.hardcore ? ', hardcore' : '') }));
-  $('retry').hidden = !running;
+  $('retry').hidden = $('exit').hidden = !running;
+  $('exit').replaceChildren('Main menu', Object.assign(document.createElement('small'), { textContent: slot && slot.stage === save.stage ? 'Saved at the start of this part' : 'This game is not saved yet' }));
   openPanel();
   if (!$('menu').hidden) choices()[0].focus();
 }
@@ -913,7 +914,17 @@ $('neither').addEventListener('click', () => { $('mode').hidden = true; });
 $('new').addEventListener('click', () => choose(() => { $('letter').hidden = false; $('begin').focus({ preventScroll: true }); }));
 $('begin').addEventListener('click', () => { taught.clear(); play(newSave(0, hard)); });
 $('back').addEventListener('click', () => { $('letter').hidden = true; });
-$('again').addEventListener('click', () => { ended = false; $('end').hidden = true; showMenu(); });
+/** Back to the title. The game was saved on arrival at this stage, so everything can be put away as for a new one. */
+function leave(): void {
+  keepRun();
+  load(newSave());
+  running = false;
+  player.update(1, 0); // time enough to lower what was in hand
+  $('hurt').style.opacity = '0';
+  showMenu();
+}
+$('exit').addEventListener('click', leave);
+$('again').addEventListener('click', () => { $('end').hidden = true; leave(); });
 document.addEventListener('pointerlockchange', () => {
   setPlaying(document.pointerLockElement === renderer.domElement);
   // Only in full screen may a page keep Ctrl+W, crouching forward, from closing the tab. Browsers without this ask first (input.ts).

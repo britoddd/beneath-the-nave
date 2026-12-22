@@ -63,7 +63,8 @@
   #menu.paused h1 { font-size: 44px; line-height: 1.1; }
   #menu:not(.paused) .paused, #menu.paused .title { display: none; }
   #menu nav { grid-area: 2 / 1; display: grid; align-content: start; justify-items: start; gap: 2px; }
-  #menu nav button { display: flex; align-items: center; gap: 14px; padding: 5px 0; font-size: 25px; line-height: 1.3; color: #c4b697; background: none; text-align: left; text-shadow: 0 1px 8px #000; transition: color .15s; }
+  #menu nav small { white-space: normal; }
+  #menu nav button { white-space: nowrap; display: flex; align-items: center; gap: 14px; padding: 5px 0; font-size: 25px; line-height: 1.3; color: #c4b697; background: none; text-align: left; text-shadow: 0 1px 8px #000; transition: color .15s; }
   #menu nav button:is(:focus, [aria-expanded=true]) { color: #fff3d6; outline: none; }
   #menu nav small { font-size: 16px; color: #b7a67f; }
   /* the two rings close on each other beside the chosen line */
@@ -200,6 +201,7 @@
     <button data-panel="board" aria-expanded="false">Leaderboard</button>
     <button data-panel="controls" aria-expanded="false">Controls</button>
     <button data-panel="settings" aria-expanded="false">Settings</button>
+    <button id="exit" hidden></button>
   </nav>
   <p id="menuText" role="status">Loading…</p>
   <section id="board" class="panel" aria-label="Leaderboard" hidden>

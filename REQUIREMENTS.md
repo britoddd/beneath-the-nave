@@ -211,7 +211,7 @@ Seven stages, mostly linear, with the nave as a hub. The sealed sanctum door is 
 
 | ID | Priority | Requirement |
 |---|---|---|
-| UI-1 | Must | Main menu, pause menu, settings, death screen and ending with credits. The main menu stands before the nave by torchlight; each time the torches sink, a hooded figure is standing nearer. It works with mouse or keyboard. |
+| UI-1 | Must | Main menu, pause menu, settings, death screen and ending with credits. The pause menu leads back to the main menu and says whether the game is saved. The main menu stands before the nave by torchlight; each time the torches sink, a hooded figure is standing nearer. It works with mouse or keyboard. |
 | UI-2 | Must | Holding Ctrl to crouch must not set off browser shortcuts. The game runs in full screen, where Chrome and Edge let it keep Ctrl+W. Browsers without this ask before closing the tab, and C also crouches. |
 | UI-3 | Must | The game starts with a click, which browsers require for sound and mouse capture. Losing mouse capture or switching tabs pauses the game. |
 | UI-4 | Must | Settings: mouse sensitivity, raw mouse (on at first), field of view, brightness, volume, graphics quality, reduced gore, view bobbing, the run's timer (shown at first) and the FPS counter (hidden at first), and the player's name. One button puts everything but the name back to its default. |
