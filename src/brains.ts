@@ -115,7 +115,8 @@ export class Duelist extends Human {
   protected get warning(): number { return this.spec.windup; }
   protected strike(warning: number): void {
     this.enter('windup', warning);
-    this.playBlow(this.last = another(BLOWS, this.last), warning); // they differ only in looks
+    this.last = this.kind === 'brute' ? 'slash' : another(BLOWS, this.last); // they differ only in looks; a hammer that is not swung is hard to see coming
+    this.playBlow(this.last, warning);
     sound.warn(this.position);
   }
 

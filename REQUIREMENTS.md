@@ -79,7 +79,7 @@ Combat is the core of the game. Every fight should make the player choose betwee
 |---|---|---|
 | CM-1 | Must | Light attack and charged heavy attack for the axe; light attack for the knife. |
 | CM-2 | Must | Blocking with a melee weapon cuts damage by 70% and costs stamina. Bullets cannot be blocked. |
-| CM-8 | Should | The knife and the axe each have four different swings, and cultists, brutes and the High Priest three different blows, picked at random and never the same twice running. Damage and timing are the same for all of them. |
+| CM-8 | Should | The knife and the axe each have four different swings, and cultists and the High Priest three different blows, picked at random and never the same twice running. The brute only ever swings its hammer, so that the blow is easy to see coming. Damage and timing are the same for all of them. |
 | CM-3 | Must | Blocking within 0.2 seconds before a melee hit lands is a parry: no damage, and the attacker is staggered. So is everyone else who is fighting within 4 metres and in sight, so that a group can be fought too. An axe charge begun within 1.2 seconds of a parry takes 0.43 seconds instead of 1.08. |
 | CM-4 | Must | The sidestep costs 20 stamina and avoids all damage for 0.25 seconds. |
 | CM-5 | Must | A shove costs 15 stamina, deals no damage and makes space. It works with any weapon in hand. |
