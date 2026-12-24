@@ -524,8 +524,11 @@ function bossFight(dt: number): void {
     boss.guard = HEARTS.guard[hearts.beating];
     if (boss.guard < 0.5 && !toldHearts && boss.health < boss.spec.health * boss.thick * 0.97) { toldHearts = true; say('It hardly feels that while the hearts beat', 4); }
   }
-  if (boss.mood !== 'fighting' && (boss.kind === 'changed' || player.position.z < -25.2)) {
-    if (!isShut('sanctum')) { setDoor('sanctum', false); sound.door(); }
+  const comes = boss.kind === 'changed' || player.position.z < -25.2;
+  // a shot from the doorway begins the fight too; never shut with the player outside, who could not get back in
+  if (!isShut('sanctum') && player.position.z < -22 && (comes || boss.mood === 'fighting')) { setDoor('sanctum', false); sound.door(); }
+  if (!isShut('sanctum')) boss.position.z = Math.min(boss.position.z, -23 - boss.spec.radius); // does not follow anybody out
+  if (boss.mood !== 'fighting' && comes) {
     boss.lastKnown.copy(player.position); // always knows where the player is, even behind a pillar
     boss.alarm([boss]);
   }
